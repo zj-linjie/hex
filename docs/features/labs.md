@@ -789,8 +789,12 @@ result into text.
 
 The phrase is `labs.voice_prompt_phrase` ("rewrite this" by default), also
 `hex settings set labs.voice_prompt_phrase "<phrase>"`. It needs at least two
-words and at least six letters counted after normalization, so one common word
-can't start it. An invalid value is an `invalid-value` error; settings load
+words and at least six letters counted after normalization. A continuous Han
+trigger such as `按下面的要求改写` needs six or more characters and matches
+the last exact occurrence, even when it touches the text or instruction.
+For example, `今天先修录音。按下面的要求改写：列出三项检查。` keeps the first
+sentence as the text and sends `列出三项检查。` as the instruction, using the
+mode's selected rewrite provider. An invalid value is an `invalid-value` error; settings load
 falls back to the default without changing the saved file. While the lab is on,
 its card shows Phrase: a draft that fails validation stays in the field with the
 reason under it in danger color, and the saved phrase keeps working; a valid
@@ -805,7 +809,8 @@ Off, processing is byte-for-byte unchanged. Checks:
 `quotes_brackets_and_dashes_that_set_the_phrase_off_leave`,
 `the_last_occurrence_splits_the_dictation`,
 `the_outcome_table_covers_every_piece`, and
-`a_phrase_needs_two_words_and_six_letters` in
+`a_phrase_needs_two_words_and_six_letters` and
+`a_chinese_trigger_splits_continuous_dictation_at_the_last_exact_match` in
 [dictation/voice_prompt.rs](../../src/dictation/voice_prompt.rs);
 `a_spoken_instruction_replaces_the_rewrite_and_carries_context`,
 `a_failed_voice_prompt_pastes_its_text_or_the_whole_transcript`,

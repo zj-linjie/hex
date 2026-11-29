@@ -700,13 +700,14 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.voice_prompt",
         Kind::Bool,
-        "Labs: a spoken phrase inside a dictation hands the mode's OpenCode model a one-off \
+        "Labs: a spoken phrase inside a dictation hands the mode's rewrite model a one-off \
          instruction for that dictation",
     ),
     key(
         "labs.voice_prompt_phrase",
         Kind::Text,
-        "Labs: the words that start a voice prompt, at least two words and six letters; \
+        "Labs: the phrase that starts a voice prompt, at least two words and six letters \
+         or six consecutive Han characters; \
          \"rewrite this\" by default",
     ),
     key(

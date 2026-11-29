@@ -1021,6 +1021,20 @@ mod tests {
     }
 
     #[test]
+    fn a_chinese_voice_prompt_phrase_is_saved_and_round_trips() {
+        let change = apply(
+            &AppSettings::default(),
+            "labs.voice_prompt_phrase",
+            "  按下面的要求改写 ",
+            &rules(),
+        )
+        .unwrap();
+        let saved = serde_json::to_string(&change.settings).unwrap();
+        let restored: AppSettings = serde_json::from_str(&saved).unwrap();
+        assert_eq!(restored.labs.voice_prompt_phrase, "按下面的要求改写");
+    }
+
+    #[test]
     fn settings_name_real_capabilities_and_keys() {
         let capabilities = crate::rune_ui::capabilities();
         for (prefix, capability) in NEEDS {

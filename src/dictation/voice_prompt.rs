@@ -6,6 +6,7 @@
 //! separates words: "re-write this" matches "rewrite this", while "write
 //! this", "overwrite this", and "this's" do not. A hyphen joins a word, so
 //! "Rewrite-this" is one word and doesn't match the two-word phrase.
+//! A continuous Han trigger matches literally, even next to other Han characters.
 
 /// The phrase Labs › Voice prompt starts with.
 pub const DEFAULT_PHRASE: &str = "rewrite this";
@@ -48,34 +49,16 @@ pub enum Instruction {
     Nothing,
 }
 
-/// Splits `transcript` at its last whole-word `phrase`; `None` when the
-/// phrase isn't there, so processing is exactly as it was.
+/// Splits `transcript` at the last match for the configured trigger.
 pub fn instruction(transcript: &str, phrase: &str) -> Option<Instruction> {
-    let phrase_words: Vec<String> = words(phrase).into_iter().map(|word| word.key).collect();
-    if phrase_words.is_empty() {
-        return None;
-    }
-    let transcript_words = words(transcript);
-    if transcript_words.len() < phrase_words.len() {
-        return None;
-    }
-    let mut found = None;
-    for start in 0..=transcript_words.len() - phrase_words.len() {
-        if phrase_words
-            .iter()
-            .zip(&transcript_words[start..])
-            .all(|(phrase, word)| *phrase == word.key)
-        {
-            found = Some(start);
-        }
-    }
-    let start = found?;
-    let first = &transcript_words[start];
-    let last = &transcript_words[start + phrase_words.len() - 1];
-    // The edges against the phrase lose joins and marks that only set it
-    // off, while the text's own outer edge keeps its punctuation and
-    // quotes: it is what a failed request pastes.
-    let (text, prompt) = pieces(transcript, first.start, last.end);
+    let (start, end) = if is_continuous_han(phrase) {
+        let start = transcript.rfind(phrase)?;
+        (start, start + phrase.len())
+    } else {
+        whole_word_span(transcript, phrase)?
+    };
+    // Keep the text's own punctuation: it is what a failed request pastes.
+    let (text, prompt) = pieces(transcript, start, end);
     let prompt_words = words(prompt);
     let text = if words(text).is_empty() {
         String::new()
@@ -95,10 +78,46 @@ pub fn instruction(transcript: &str, phrase: &str) -> Option<Instruction> {
     })
 }
 
-/// Why `phrase` can't start a voice prompt, or `None` when it can: at least
-/// two words and at least six letters, counted after normalization, so a
-/// single common word never triggers one.
+fn whole_word_span(transcript: &str, phrase: &str) -> Option<(usize, usize)> {
+    let phrase_words: Vec<String> = words(phrase).into_iter().map(|word| word.key).collect();
+    if phrase_words.is_empty() {
+        return None;
+    }
+    let transcript_words = words(transcript);
+    if transcript_words.len() < phrase_words.len() {
+        return None;
+    }
+    let mut found = None;
+    for start in 0..=transcript_words.len() - phrase_words.len() {
+        if phrase_words
+            .iter()
+            .zip(&transcript_words[start..])
+            .all(|(phrase, word)| *phrase == word.key)
+        {
+            found = Some(start);
+        }
+    }
+    let start = found?;
+    Some((
+        transcript_words[start].start,
+        transcript_words[start + phrase_words.len() - 1].end,
+    ))
+}
+
+/// Whether the trigger is written without word breaks in the common Han ranges.
+fn is_continuous_han(phrase: &str) -> bool {
+    !phrase.is_empty()
+        && phrase
+            .chars()
+            .all(|character| matches!(character, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}'))
+}
+
+/// A trigger needs two words and six letters, or at least six continuous Han characters.
 pub fn phrase_problem(phrase: &str) -> Option<PhraseProblem> {
+    let phrase = phrase.trim();
+    if is_continuous_han(phrase) {
+        return (phrase.chars().count() < MINIMUM_LETTERS).then_some(PhraseProblem::TooFewLetters);
+    }
     let words = words(phrase);
     if words.len() < 2 {
         return Some(PhraseProblem::TooFewWords);
@@ -181,7 +200,11 @@ fn is_word_joiner(character: char) -> bool {
 /// What sits between a word and the phrase: whitespace and the marks that
 /// join a phrase to the words around it.
 fn is_joining(character: char) -> bool {
-    character.is_whitespace() || matches!(character, ',' | ';' | ':' | '–' | '—')
+    character.is_whitespace()
+        || matches!(
+            character,
+            ',' | ';' | ':' | '，' | '、' | '；' | '：' | '–' | '—'
+        )
 }
 
 /// The text and prompt around the phrase. Only the edges against the phrase
@@ -593,6 +616,41 @@ mod tests {
             Some(Instruction::Write {
                 prompt: "thanks a lot make it formal".into(),
             })
+        );
+    }
+
+    #[test]
+    fn a_chinese_trigger_splits_continuous_dictation_at_the_last_exact_match() {
+        let phrase = "按下面的要求改写";
+        assert_eq!(accepted_phrase("  按下面的要求改写  "), phrase);
+        assert_eq!(
+            phrase_problem("帮我改写"),
+            Some(PhraseProblem::TooFewLetters)
+        );
+        assert_eq!(
+            instruction("今天先修录音。按下面的要求改写：列出三项检查。", phrase),
+            Some(Instruction::Rewrite {
+                text: "今天先修录音。".into(),
+                prompt: "列出三项检查。".into(),
+            })
+        );
+        assert_eq!(
+            instruction("甲按下面的要求改写乙按下面的要求改写丙", phrase),
+            Some(Instruction::Rewrite {
+                text: "甲按下面的要求改写乙".into(),
+                prompt: "丙".into(),
+            })
+        );
+        assert_eq!(instruction("请按下面要求改写，列三点。", phrase), None);
+        assert_eq!(
+            instruction("按下面的要求改写，列三点。", phrase),
+            Some(Instruction::Write {
+                prompt: "列三点。".into()
+            })
+        );
+        assert_eq!(
+            instruction("按下面的要求改写。", phrase),
+            Some(Instruction::Nothing)
         );
     }
 
