@@ -1,8 +1,7 @@
 # Test Builds
 
-Every push to `dev` runs the [Test builds](https://github.com/anomalyco/hex/actions/workflows/test-builds.yml)
-workflow (`.github/workflows/test-builds.yml`; run it by hand with **Run
-workflow**). Open the latest green run: its summary links each download.
+In the fork's Actions tab, select [Test builds](../.github/workflows/test-builds.yml)
+and choose **Run workflow**. Open the completed run for links to its downloads.
 Artifacts are kept 14 days, and downloading one requires a GitHub login with
 access to the repository.
 

@@ -2,8 +2,8 @@ name: Deploy
 
 # Builds site/ and deploys its Worker (the site at /hex and the files at
 # /hex/files: built installers and appcast, the dev notes, and the frozen
-# 2.3.1 bucket). Pull requests run no site check (CI is minimal; the deploy
-# builds the site and checks every download link). A push (or a dispatch) on
+# 2.3.1 bucket). The deploy builds the site and checks every download link.
+# In the upstream repository, a push or a dispatch on
 # dev deploys the dev site (https://dev.anoma.ly/hex); on production, which
 # moves only by a fast-forward from dev, the production site
 # (https://anoma.ly/hex). The mode always follows the branch. Split like
@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production'
+    if: github.repository == 'anomalyco/hex' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production')
     runs-on: ubuntu-24.04
     outputs:
       digest: ${{ steps.upload.outputs.digest }}

@@ -22,8 +22,8 @@ name: Release
 #   (.github/release/verify-artifacts.sh), so nothing swapped in between
 #   jobs is signed or published.
 #
-# This file and .github/release/ are the security boundary for releases, and
-# a ruleset lets only Dax change .github/ (docs/releasing.md).
+# This file and .github/release/ are the security boundary for upstream
+# releases (docs/releasing.md).
 #
 # There is one environment, release, like OpenCode's: no approval, deployment
 # policy dev only. The service authorizes publish jobs by their OIDC token:
@@ -82,7 +82,7 @@ env:
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/dev'
+    if: github.repository == 'anomalyco/hex' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.plan.outputs.version }}
@@ -121,9 +121,7 @@ jobs:
       channel: ${{ needs.plan.outputs.release-channel }}
 
   # ---- Full test suites: check and stable only; repository code, no secrets ---
-  # Pull requests only compile and dev pushes run no checks (CI is minimal),
-  # so the candidate's full suites run here. A stable run publishes nothing
-  # until all three pass.
+  # A stable run publishes nothing until all three suites pass.
 
   check-linux:
     needs: plan
@@ -151,7 +149,7 @@ jobs:
   # clean data folder (scripts/check-onboarding.sh, Linux; the macOS and
   # Windows scenes are fixtures of the same window, rendered here), from
   # repository code with no secrets. Publishing waits for this job and the
-  # three suites above; its scene images go into the go/no-go given to Dax.
+  # three suites above. The onboarding scene artifacts are available for review.
   onboarding:
     needs: plan
     if: needs.plan.outputs.channel == 'stable' || needs.plan.outputs.channel == 'check'

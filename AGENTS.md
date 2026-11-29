@@ -1,30 +1,16 @@
-<!-- tallow -->
 # Hex Agent Guide
 
 ## Workflow
 
-- `dev` is canonical and ships the Rune desktop UI on macOS, Windows, and Linux (GPUI is
-  gone; there is no `main`).
-- `dev` and `production` accept changes only through pull requests. `.github/`,
-  `CODEOWNERS`, `src/updater*`, `app/update-requirement.txt`, `*.entitlements`, and
-  release/signing scripts require Dax (`@thdxr`).
-- Branch from `dev`, open a PR to `dev`, and merge once it compiles locally without waiting
-  on CI (`compile.yml` runs `cargo clippy --locked --bin hex -- -D warnings` on PRs; full
-  test suites run in Release's `check`/`stable` channels and manual `check-<os>.yml`
-  dispatches).
-- Publish app releases from `dev` (`release.yml`). Fast-forward `production` from `dev` only
-  to deploy the production site (`deploy.yml`); never commit directly to `production`.
-- Any change to what the window draws must update goldens in the same PR: run
-  `HEX_UPDATE_GOLDENS=1 cargo test --locked --bin hex rune_ui` on Linux (from macOS,
-  dispatch `check-linux.yml` on the branch and take its `golden-actual` artifact), inspect
-  every changed image, and commit them with the change.
-- At the start of a work round, bump Hex's Rune pin (`rune`, `rune-kit`,
-  `rune-theme-opencode`, `rune-motion` in `Cargo.toml` and `Cargo.lock`) to `anomalyco/rune`
-  `dev` head, adapt to its `CHANGELOG.md`, update `cargoGitDependencies."rune-0.0.1"` (rev
-  and output hash) in `nix/package.nix`, keep `windows` at `0.62.2` for `gpu-allocator` in
-  `Cargo.lock`, and run `scripts/check rune_ui`. Report Rune bugs upstream rather than
-  working around them. Never run `cargo publish` (neither Hex nor Rune is published to
-  crates.io).
+- This is the personal fork `zj-linjie/hex`. Use `dev` as its default branch. Commit directly
+  to the working branch and push to `origin` when requested.
+- Verify the changed behavior locally on macOS. For window changes, use the fixture scenes in
+  [Desktop UI verification](docs/design-system.md#verification). Run checks on other platforms
+  when requested.
+- Read the upstream contribution rules when the user requests an upstream contribution.
+- When updating Rune, check its changelog, update the Cargo pins and the Nix revision and
+  output hash, keep `windows` at `0.62.2` for `gpu-allocator`, and run `scripts/check rune_ui`.
+  Never run `cargo publish`.
 
 ## Product & Surface Rules
 
@@ -48,7 +34,7 @@ Support>/hex/settings.json`; deterministic personal transcript transformations l
   relevant capability maps (`dictation.md`, `capture.md`, `meetings.md`, `labs.md`,
   `own-models.md`, `vocabulary.md`, `control-cli.md`, `transcript-cli.md`,
   `accessibility.md`, `recovery.md`) before designing, changing, debugging, or reviewing
-  user-facing behavior, then verify against the source. Update affected maps in the same PR
+  user-facing behavior, then verify against the source. Update affected maps in the same change
   when behavior, defaults, prerequisites, OS availability, recovery, or verification
   coverage changes; distinguish implemented behavior, automated checks, and physical-device
   proof limits. Keep future work in [`ROADMAP.md`](ROADMAP.md).

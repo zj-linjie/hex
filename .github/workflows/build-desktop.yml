@@ -4,8 +4,8 @@ name: Build desktop
 # .rpm packages, and the Windows x64 and ARM64 executables, from one commit,
 # named as the release service targets
 # (docs/plans/release-service.md). Release calls it for every release, Test
-# builds with test-build so every push to dev has downloadable builds that
-# never update themselves.
+# builds with test-build to produce downloadable builds that never update
+# themselves.
 #
 # These jobs run repository code (cargo, build.rs, scripts), so they have no
 # environment, no secrets, and no id-token. Each uploads one artifact through

@@ -1,6 +1,6 @@
 name: Release Hex Mobile
 
-# An ios-beta-* tag is the Xcode Cloud start condition. Cloud owns signing,
+# An upstream ios-beta-* tag starts Xcode Cloud, which owns signing,
 # build numbers, and distribution to Hex Internal.
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/dev'
+    if: github.repository == 'anomalyco/hex' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

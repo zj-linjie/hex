@@ -1,4 +1,7 @@
-# Releasing Hex
+# Releasing upstream Hex
+
+This guide describes the release infrastructure for `anomalyco/hex`. For the
+personal fork, build locally or dispatch [Test builds](test-builds.md).
 
 One run of the **Release** workflow (`.github/workflows/release.yml`)
 builds, signs, and publishes every platform from one commit to the Anomaly
@@ -44,7 +47,7 @@ Release (push to dev: dev channel; workflow_dispatch on dev: channel check | dev
 │                           tested on x64 + ARM64
 ├─ sign-windows-installers  Azure Artifact Signing of both Setup.exe                                  [release]
 ├─ check-linux, -macos,     stable, check: the full suites on the candidate (check-<os>.yml, called   [build]
-│  -windows                 here; pull requests only compile, dev pushes run no checks)
+│  -windows                 here)
 ├─ onboarding               stable, check: scripts/check-onboarding.sh (scene goldens + a first run   [build]
 │                           in a clean data folder, Linux). Stable publishes only once these four pass
 ├─ publish                  OIDC: every signed target, then the release (release-service.sh); Nix     [release]
@@ -79,14 +82,6 @@ stable release, run **Deploy** (`deploy.yml`) from `production`.
 `v*` tags are not restricted: tags trigger nothing. The final `github` job
 pushes `v<version>` with the built-in `GITHUB_TOKEN` (`contents: write` on
 that job only, no environment).
-
-### Who can change the boundary
-
-`.github/CODEOWNERS` names @thdxr for `/.github/`. GitHub has no push rulesets
-(file-path restrictions) for public repositories, so the lock is the branch
-ruleset "release boundary (.github needs Dax)" on `dev` and `production`:
-pull requests only, with code-owner review, and Dax as the one bypass actor.
-Repository admins can still change rulesets.
 
 ## The release service
 

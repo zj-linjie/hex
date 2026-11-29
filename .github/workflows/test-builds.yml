@@ -6,8 +6,6 @@ name: Test builds
 # release key, or uploaded anywhere but this run's artifacts. See
 # docs/test-builds.md.
 on:
-  push:
-    branches: [dev]
   workflow_dispatch:
 
 permissions:

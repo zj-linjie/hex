@@ -2,8 +2,8 @@ name: Check Linux
 
 # The full Linux suite (tests, goldens, integration exercises, clippy, Nix).
 # It runs where it matters: Release's check and stable channels call it on the
-# candidate commit and publish nothing until it passes, and anyone can run it
-# by hand. Pull requests only compile (compile.yml).
+# candidate commit and publish nothing until it passes. It can also run
+# by manual dispatch.
 on:
   workflow_call:
     inputs:

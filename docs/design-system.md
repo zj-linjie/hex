@@ -237,8 +237,7 @@ HEX_UPDATE_GOLDENS=1 cargo test --locked --bin hex rune_ui
 On a machine without a GPU, render on lavapipe with
 `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`. Goldens live in
 `tests/golden/` and are compared within a small per-pixel tolerance. The golden
-tests run only on Linux; from a Mac, dispatch `check-linux.yml` on the branch
-and take its `golden-actual` artifact. Look at every changed image and commit
-it with the change that caused it. A scene is a fixture, not native end-to-end
-proof: the meeting capsules and the HUD have no scene, and the real window,
-overlays, and input still need a person on each OS.
+tests run only on Linux. For Linux verification from a Mac, dispatch
+`check-linux.yml` on the branch and inspect the `golden-actual` artifact if
+the comparison fails. Fixture scenes cover the rendered settings window.
+Verify the meeting capsules, HUD, overlays, and input in the running app.
