@@ -348,9 +348,9 @@ pub struct LabsSettings {
     /// model a one-off instruction for that dictation.
     pub voice_prompt: bool,
     /// The words that start a voice prompt: at least two words and six
-    /// letters, or the default. Another value fails to load, so the field
-    /// returns to its default.
-    #[serde(deserialize_with = "deserialize_phrase")]
+    /// letters, or at least six continuous Han characters. An invalid value
+    /// makes the field return to its default.
+    #[serde(deserialize_with = "deserialize_voice_prompt_phrase")]
     pub voice_prompt_phrase: String,
     /// Every normal dictation is written in `dictation_style_choice`'s
     /// style, after corrections and any rewrite and before transformations.
@@ -482,17 +482,33 @@ where
     }
 }
 
-/// A saved phrase (`voice_prompt_phrase`, `stop_phrase_text`,
-/// `clipboard_phrase_text`) must pass
-/// [`crate::dictation::voice_prompt::phrase_problem`]; another value fails to
-/// load, so the field returns to the default with the usual launch note.
+fn deserialize_voice_prompt_phrase<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_phrase_with(
+        deserializer,
+        crate::dictation::voice_prompt::rewrite_phrase_problem,
+    )
+}
+
 fn deserialize_phrase<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    deserialize_phrase_with(deserializer, crate::dictation::voice_prompt::phrase_problem)
+}
+
+fn deserialize_phrase_with<'de, D>(
+    deserializer: D,
+    problem: impl FnOnce(&str) -> Option<crate::dictation::voice_prompt::PhraseProblem>,
+) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let phrase = String::deserialize(deserializer)?;
     let phrase = phrase.trim();
-    match crate::dictation::voice_prompt::phrase_problem(phrase) {
+    match problem(phrase) {
         Some(problem) => Err(serde::de::Error::custom(problem.message())),
         None => Ok(phrase.to_owned()),
     }

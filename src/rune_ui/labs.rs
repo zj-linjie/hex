@@ -52,7 +52,13 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         panes.push(Pane::Transfers);
     }
     #[cfg(hex_capture)]
-    let optional = [Pane::Meetings, Pane::Annotate, Pane::VoiceFilter, Pane::VoiceAssistant, Pane::Translation];
+    let optional = [
+        Pane::Meetings,
+        Pane::Annotate,
+        Pane::VoiceFilter,
+        Pane::VoiceAssistant,
+        Pane::Translation,
+    ];
     #[cfg(not(hex_capture))]
     let optional = [
         Pane::Meetings,
@@ -286,7 +292,7 @@ impl Store {
     /// validation. An invalid draft never replaces the saved phrase.
     pub(super) fn project_phrase(&self, settings: &mut crate::app_settings::AppSettings) {
         let draft = self.phrase.text.trim();
-        if crate::dictation::voice_prompt::phrase_problem(draft).is_none() {
+        if crate::dictation::voice_prompt::rewrite_phrase_problem(draft).is_none() {
             settings.labs.voice_prompt_phrase = draft.to_owned();
         }
     }

@@ -1626,7 +1626,7 @@ mod tests {
     };
     use crate::recognition::guards::release_for_press;
     use crate::suppression::InputEvent;
-    use capture_actions::{finish_reply, translation_cancels_capture};
+    use capture_actions::translation_cancels_capture;
 
     /// Labs › Second dictation shortcut (issue 627): each shortcut follows
     /// the same double-tap lock, the one that started a capture finishes

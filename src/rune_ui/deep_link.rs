@@ -43,7 +43,7 @@ impl LabsLink {
 }
 
 /// The main panes a `hex://settings/<pane>` link names.
-const PANES: [(&str, Pane); 6] = [
+const PANES: [(&str, Pane); 7] = [
     ("general", Pane::General),
     ("output", Pane::Output),
     // Only while Labs › Modes editor shows it; otherwise `open` logs and

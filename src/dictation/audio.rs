@@ -239,6 +239,20 @@ struct Owner {
     capture_sink: Option<CaptureSink>,
 }
 
+impl DictationClip {
+    /// Assistant uploads contain only the deliberate hold, never the local
+    /// dictation pre-roll or release tail. Gate silence on that same interval.
+    #[cfg(target_os = "macos")]
+    pub fn into_assistant_samples(mut self) -> Option<Vec<f32>> {
+        let end = self.samples.len().saturating_sub(self.tail_samples);
+        self.samples.truncate(end);
+        self.samples.drain(..self.press_samples.min(end));
+        self.press_samples = 0;
+        self.tail_samples = 0;
+        (!self.is_near_silent()).then_some(self.samples)
+    }
+}
+
 enum CaptureSlot {
     Idle,
     /// Press taken while the stream is closed: the capture starts when the

@@ -163,6 +163,7 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
                 title: entry.title.clone(),
                 meta,
                 meta_ink: None,
+                note: None,
                 time: {
                     let stamp = transfers::local_time(&entry.created_at);
                     stamp.get(5..16).unwrap_or(&stamp).replace('T', " ")

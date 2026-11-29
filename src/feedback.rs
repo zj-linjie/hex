@@ -1,7 +1,7 @@
 use std::io::Cursor;
 #[cfg(target_os = "macos")]
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
@@ -208,16 +208,6 @@ static LOADER_STARTED: AtomicBool = AtomicBool::new(false);
 static ENABLED: AtomicBool = AtomicBool::new(true);
 pub(crate) const DEFAULT_VOLUME: f32 = 0.5;
 static VOLUME: AtomicU32 = AtomicU32::new(DEFAULT_VOLUME.to_bits());
-
-/// Bumped at each capture start, so a delayed assistant cue knows whether it
-/// still belongs to the current one.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-static CAPTURE_EPOCH: AtomicU64 = AtomicU64::new(0);
-
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn capture_started() -> u64 {
-    CAPTURE_EPOCH.fetch_add(1, Ordering::AcqRel).wrapping_add(1)
-}
 
 pub fn set_enabled(enabled: bool) {
     ENABLED.store(enabled, Ordering::Relaxed);
@@ -478,26 +468,7 @@ pub fn preload() -> Result<()> {
                     None => None,
                 };
                 if let Some((tone, percent)) = tone {
-                    let sound = if matches!(request, Some(Request::AssistantStartStop(_))) {
-                        Some(sounds.set(sound_set()).start_stop.clone())
-                    } else {
-                        sounds.get(sound_set(), tone).cloned()
-                    };
-                    if let Some(sound) = sound {
-                        let sound = sound.amplify(f32::from(percent) / 100.0);
-                        if let Some(epoch) = assistant_stop_epoch {
-                            output.play_if(
-                                EpochSource {
-                                    inner: sound,
-                                    epoch,
-                                },
-                                tone,
-                                || assistant_stop_current(epoch),
-                            );
-                        } else {
-                            output.play(sound, tone);
-                        }
-                    }
+                    output.play_feedback(&sounds, request, tone, percent, assistant_stop_epoch);
                 } else if timed_out && start_tone.is_due(Instant::now()) {
                     // Only an empty queue reaches here, so a retraction sent while
                     // the device opened always wins over the tone.
@@ -949,26 +920,14 @@ impl SetSounds {
     }
 }
 
-/// The start cue chained before the stop cue, at the start sound's format.
-fn ordered_cues(start: SamplesBuffer, stop: SamplesBuffer) -> Result<SamplesBuffer> {
-    let channels = start.channels();
-    let rate = start.sample_rate();
-    if channels != stop.channels() || rate != stop.sample_rate() {
-        return Err(eyre!("feedback start and stop formats differ"));
-    }
-    Ok(SamplesBuffer::new(
-        channels,
-        rate,
-        start.chain(stop).collect::<Vec<_>>(),
-    ))
-}
-
 mod assistant;
 mod onboarding;
 #[cfg(test)]
-use assistant::assistant_stop_to;
-use assistant::{EpochSource, assistant_stop_tone, cue_allowed_after_open};
-pub use assistant::{assistant_start, assistant_stop_current, play_assistant_stop};
+use assistant::{EpochSource, assistant_stop_to, cue_allowed_after_open};
+pub use assistant::{
+    assistant_start, assistant_stop_current, capture_started, play_assistant_stop,
+};
+use assistant::{assistant_stop_tone, ordered_cues};
 use onboarding::OnboardingSounds;
 
 /// The decoded sounds the playback worker plays, every set at once so a new
@@ -1355,28 +1314,6 @@ impl FeedbackOutput<MixerDeviceSink> {
     /// reached the mixer.
     fn play(&mut self, sound: impl Source + Send + 'static, tone: impl std::fmt::Debug) -> bool {
         self.play_if(sound, tone, || true)
-    }
-
-    /// Plays a sound that may have gone stale while the output opened, gating
-    /// it on `still_current` after the open. Returns whether it reached the
-    /// mixer.
-    fn play_if(
-        &mut self,
-        sound: impl Source + Send + 'static,
-        tone: impl std::fmt::Debug,
-        still_current: impl FnOnce() -> bool,
-    ) -> bool {
-        self.prepare(Instant::now());
-        // Opening may have been slow; recheck the latest preference before
-        // retaining the output or playing the queued sound.
-        let Some(level) = feedback_volume() else {
-            self.release_when_idle(false, Instant::now());
-            return false;
-        };
-        if !cue_allowed_after_open(true, still_current) {
-            return false;
-        }
-        self.add(sound.amplify(level), tone)
     }
 
     fn add(&mut self, sound: impl Source + Send + 'static, tone: impl std::fmt::Debug) -> bool {

@@ -554,18 +554,6 @@ impl DictationClip {
         self.samples
     }
 
-    /// Assistant uploads contain only the deliberate hold, never the local
-    /// dictation pre-roll or release tail. Gate silence on that same interval.
-    #[cfg(target_os = "macos")]
-    pub fn into_assistant_samples(mut self) -> Option<Vec<f32>> {
-        let end = self.samples.len().saturating_sub(self.tail_samples);
-        self.samples.truncate(end);
-        self.samples.drain(..self.press_samples.min(end));
-        self.press_samples = 0;
-        self.tail_samples = 0;
-        (!self.is_near_silent()).then_some(self.samples)
-    }
-
     /// A cancel keeps neither warm pre-roll nor a live stream that may have
     /// heard beyond the physical key event. Never hand it to normal output.
     #[cfg(all(target_os = "macos", hex_capture))]

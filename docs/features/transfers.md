@@ -71,7 +71,7 @@ published locally, not that the bot processed or delivered it. No network or
 real account configuration is used by the automated tests.
 
 Sources: `src/transfers/grok.rs`, `src/transfers.rs`, `src/transfers/macos.rs`,
-`src/rune_ui/transfers.rs`, `src/control/cli/transfers.rs`, and
+`src/rune_ui/transfers/mod.rs`, `src/control/cli/transfers.rs`, and
 `src/macos_rune/control.rs`. English source strings and Simplified Chinese
 entries follow `desktop::i18n`; other catalogs currently fall back to English
 for the new strings.

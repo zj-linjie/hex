@@ -435,7 +435,10 @@ impl Hotkeys {
         }
         // Labs › Model switch shortcut: it switches no capture, so it never
         // takes the active one; its own action does the swap.
-        if matches!(action, HotkeyAction::ModelSwitch | HotkeyAction::Translation) {
+        if matches!(
+            action,
+            HotkeyAction::ModelSwitch | HotkeyAction::Translation
+        ) {
             return (false, None);
         }
         if self
@@ -508,8 +511,9 @@ impl Hotkeys {
                 }
                 // Every machine carries the shared Paste Last and model switch
                 // keys; one action is enough.
-                Some(HotkeyAction::PasteLast | HotkeyAction::ModelSwitch | HotkeyAction::Translation)
-                    if shortcut != Shortcut::Dictation => {}
+                Some(
+                    HotkeyAction::PasteLast | HotkeyAction::ModelSwitch | HotkeyAction::Translation,
+                ) if shortcut != Shortcut::Dictation => {}
                 Some(action) => actions.push((shortcut, action)),
                 None => {}
             }

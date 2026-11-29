@@ -487,10 +487,7 @@ impl Profiles {
             transcript,
             language,
             source,
-            DictationLabs {
-                skip_short_deepseek: skip_short,
-                ..DictationLabs::current()
-            },
+            DictationLabs::current(),
         );
         matches!(
             crate::dictation::voice_prompt::instruction(&corrected, &phrase),
@@ -539,7 +536,10 @@ impl Profiles {
             source,
             voice_prompt,
             true,
-            DictationLabs::current(),
+            DictationLabs {
+                skip_short_deepseek: skip_short,
+                ..DictationLabs::current()
+            },
         )
     }
 

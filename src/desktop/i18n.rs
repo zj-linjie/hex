@@ -11,12 +11,12 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 use strings::TRANSLATIONS;
 
-mod extras;
 mod agents;
 mod calls;
 mod clipboard_phrase;
 mod clock;
 mod confirm_cancel;
+mod extras;
 mod failures;
 mod french;
 mod history;
@@ -40,8 +40,8 @@ mod strings;
 mod style;
 mod text_language;
 mod traditional_chinese;
-mod transfers;
 mod transcript_edits;
+mod transfers;
 mod voice_isolation;
 
 pub(crate) use clock::{clock_time, twelve_hour_clock};
@@ -723,8 +723,8 @@ mod tests {
         include_str!("../rune_ui/meeting_capsules/offer.rs"),
         include_str!("../rune_ui/speech_model.rs"),
         include_str!("../rune_ui/vocabulary.rs"),
-        include_str!("../rune_ui/translation.rs"),
-        include_str!("../rune_ui/transfers.rs"),
+        include_str!("../rune_ui/translation/mod.rs"),
+        include_str!("../rune_ui/transfers/mod.rs"),
         #[cfg(target_os = "macos")]
         include_str!("../transfers/macos.rs"),
         include_str!("../rune_ui/translation/content.rs"),

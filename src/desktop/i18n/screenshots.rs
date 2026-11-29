@@ -22,6 +22,7 @@ pub(super) fn merged(
     let sections: &[&[(&'static str, &'static str)]] = match language {
         Language::French => &[
             FRENCH,
+            super::extras::FRENCH,
             super::agents::FRENCH,
             super::signature::FRENCH,
             super::clipboard_phrase::FRENCH,
@@ -39,6 +40,7 @@ pub(super) fn merged(
         ],
         Language::Portuguese => &[
             PORTUGUESE,
+            super::extras::PORTUGUESE,
             super::agents::PORTUGUESE,
             super::signature::PORTUGUESE,
             super::clipboard_phrase::PORTUGUESE,
@@ -56,6 +58,7 @@ pub(super) fn merged(
         ],
         Language::Russian => &[
             RUSSIAN,
+            super::extras::RUSSIAN,
             super::agents::RUSSIAN,
             super::signature::RUSSIAN,
             super::clipboard_phrase::RUSSIAN,

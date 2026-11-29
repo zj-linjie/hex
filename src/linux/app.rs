@@ -34,6 +34,7 @@ use crate::linux::service::{
 
 mod control;
 mod host;
+pub(crate) use host::ShortcutTarget;
 mod model;
 mod save;
 use self::model::{PendingPreparation, TranscriptionPreparation};
@@ -56,32 +57,6 @@ type PreparationResult = std::result::Result<PreparedTranscription, String>;
 pub(crate) type Waker = Arc<dyn Fn() + Send + Sync>;
 
 /// A shortcut Settings records for the listener.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) enum ShortcutTarget {
-    #[default]
-    Dictation,
-    /// macOS assistant recorder in shared UI fixtures; unavailable at runtime here.
-    Assistant,
-    PasteLast,
-    Capture,
-    RawDictation,
-    /// Labs › Transform typed text.
-    TypedText,
-    /// Labs › Terminal paste shortcut: dictates like the dictation shortcut
-    /// and always pastes with Ctrl+Shift+V.
-    TerminalPaste,
-    /// Labs › Second dictation shortcut: another key that dictates exactly
-    /// like the dictation shortcut.
-    SecondDictation,
-    /// Labs › Model switch shortcut: swaps the dictation model with the
-    /// saved other one.
-    ModelSwitch,
-    /// Toggle mode's cancel shortcut.
-    Cancel,
-    /// Labs › Translation (macOS recorder in shared UI fixtures).
-    Translation,
-}
-
 struct PreparedTranscription {
     selection: crate::transcription::models::TranscriptionSelection,
     transcriber: crate::transcription::local_transcriber::LocalTranscriber,
@@ -1070,11 +1045,6 @@ impl LinuxDesktopHost {
     }
 
     fn set_hotkey(&mut self, target: ShortcutTarget, shortcut: DesktopShortcut) -> Result<()> {
-        if target == ShortcutTarget::Assistant {
-            return Err(color_eyre::eyre::eyre!(
-                "Voice assistant is unavailable on Linux"
-            ));
-        }
         let binding = match LinuxHotkey::try_from(shortcut) {
             Ok(binding) => binding,
             Err(error) => {
@@ -1094,10 +1064,11 @@ impl LinuxDesktopHost {
     }
 
     fn begin_shortcut_edit(&mut self, target: ShortcutTarget, hotkey: Option<LinuxHotkey>) {
-        if target == ShortcutTarget::Assistant {
-            return;
-        }
-        if self.shortcut_edit.is_some() {
+        if matches!(
+            target,
+            ShortcutTarget::Assistant | ShortcutTarget::Translation
+        ) || self.shortcut_edit.is_some()
+        {
             return;
         }
         if self.transcription_preparation.is_some() {
@@ -1231,7 +1202,6 @@ impl LinuxDesktopHost {
                     let binding = HotkeyBinding::from(&binding);
                     match target {
                         ShortcutTarget::Dictation => settings.dictation_hotkey = binding,
-                        ShortcutTarget::Assistant => {}
                         ShortcutTarget::PasteLast => settings.paste_last_hotkey = Some(binding),
                         ShortcutTarget::Capture => settings.capture.hotkey = binding,
                         ShortcutTarget::RawDictation => {
@@ -1246,7 +1216,7 @@ impl LinuxDesktopHost {
                         }
                         ShortcutTarget::ModelSwitch => settings.model_switch_hotkey = Some(binding),
                         ShortcutTarget::Cancel => settings.cancel_hotkey = binding,
-                        ShortcutTarget::Translation => settings.translation.hotkey = binding,
+                        ShortcutTarget::Assistant | ShortcutTarget::Translation => {}
                     }
                 })
             }));

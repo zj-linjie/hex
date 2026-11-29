@@ -85,19 +85,15 @@ pub(super) fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Option<El> {
         // lists the same row.
         #[cfg(target_os = "macos")]
         if crate::labs::Feature::VoiceAssistant.on(&ui.settings) {
-            rows.extend_described(
+            rows.extend(shortcut_rows(
+                ui,
+                p,
+                "assistant-shortcut",
+                &KEYBOARD,
                 tr("Hold to talk"),
+                ShortcutTarget::Assistant,
                 Some(tr("Talk to your Xiaozhi assistant")),
-                shortcut_rows(
-                    ui,
-                    p,
-                    "assistant-shortcut",
-                    &KEYBOARD,
-                    tr("Hold to talk"),
-                    ShortcutTarget::Assistant,
-                    Some(tr("Talk to your Xiaozhi assistant")),
-                ),
-            );
+            ));
         }
         // Labs › More dictation shortcuts (macOS): up to four more keys that
         // each dictate like the one above, each with its own shortcut mode.

@@ -118,7 +118,9 @@ impl Feature {
             Self::VoiceAssistant => "Talk to your Xiaozhi assistant",
             Self::CompatibleRewrite => "Rewrite dictation through a configured text model",
             Self::SkipShortDeepseek => "Skip DeepSeek rewriting for 20 characters or fewer",
-            Self::Translation => "Look up English words and phrases in Simplified Chinese, with phonetics and speech",
+            Self::Translation => {
+                "Look up English words and phrases in Simplified Chinese, with phonetics and speech"
+            }
             Self::Transfers => "Receive queued text, images, and files from Hex Mobile on this Mac",
             Self::Playground => "Browse scenes and stories in a window",
             Self::LiveText => {

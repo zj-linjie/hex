@@ -52,6 +52,9 @@ pub enum Instruction {
 /// Splits `transcript` at the last match for the configured trigger.
 pub fn instruction(transcript: &str, phrase: &str) -> Option<Instruction> {
     let (start, end) = if is_continuous_han(phrase) {
+        if phrase.chars().count() < MINIMUM_LETTERS {
+            return None;
+        }
         let start = transcript.rfind(phrase)?;
         (start, start + phrase.len())
     } else {
@@ -113,11 +116,16 @@ fn is_continuous_han(phrase: &str) -> bool {
 }
 
 /// A trigger needs two words and six letters, or at least six continuous Han characters.
-pub fn phrase_problem(phrase: &str) -> Option<PhraseProblem> {
+pub fn rewrite_phrase_problem(phrase: &str) -> Option<PhraseProblem> {
     let phrase = phrase.trim();
     if is_continuous_han(phrase) {
         return (phrase.chars().count() < MINIMUM_LETTERS).then_some(PhraseProblem::TooFewLetters);
     }
+    phrase_problem(phrase)
+}
+
+/// The whole-word validation shared by Stop phrase and Clipboard phrase.
+pub(crate) fn phrase_problem(phrase: &str) -> Option<PhraseProblem> {
     let words = words(phrase);
     if words.len() < 2 {
         return Some(PhraseProblem::TooFewWords);
@@ -136,7 +144,12 @@ pub fn phrase_problem(phrase: &str) -> Option<PhraseProblem> {
 /// `phrase` as the runtime should hold it: trimmed when valid, else the
 /// default, so an invalid saved value never turns matching off.
 pub fn accepted_phrase(phrase: &str) -> String {
-    accepted_phrase_or(phrase, DEFAULT_PHRASE)
+    let phrase = phrase.trim();
+    if rewrite_phrase_problem(phrase).is_none() {
+        phrase.to_owned()
+    } else {
+        DEFAULT_PHRASE.to_owned()
+    }
 }
 
 /// [`accepted_phrase`] with another feature's default, so Labs › Stop phrase
@@ -636,7 +649,7 @@ mod tests {
         let phrase = "按下面的要求改写";
         assert_eq!(accepted_phrase("  按下面的要求改写  "), phrase);
         assert_eq!(
-            phrase_problem("帮我改写"),
+            rewrite_phrase_problem("帮我改写"),
             Some(PhraseProblem::TooFewLetters)
         );
         assert_eq!(

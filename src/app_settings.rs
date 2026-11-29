@@ -31,8 +31,8 @@ pub(crate) use persistence::LaunchLoad;
 pub(crate) use persistence::LaunchNote;
 mod shortcut_repair;
 mod slots;
-mod typing_speed;
 mod translation;
+mod typing_speed;
 mod voice_assistant;
 
 pub use voice_assistant::VoiceAssistantSettings;
@@ -62,10 +62,10 @@ pub use screenshots::{
     pending_screenshot_choices, queue_screenshot_choice, settle_screenshot_choices,
 };
 pub use slots::{HotkeySlot, ShortcutRefusal, ShortcutValidationError, validate_shortcut};
+pub use translation::TranslationSettings;
 pub use typing_speed::{
     DEFAULT_TYPING_WPM, MAX_TYPING_WPM, MIN_TYPING_WPM, clamp as clamp_typing_wpm,
 };
-pub use translation::TranslationSettings;
 
 const DEFAULT_RECORDING_DUCK_VOLUME: f32 = 0.2;
 const DEFAULT_DOUBLE_TAP_LOCK: bool = true;
@@ -821,7 +821,6 @@ impl AppSettings {
     }
 
     fn apply_runtime_values(&self) {
-        voice_assistant::apply(self);
         // Whatever an editor holds, a managed lock keeps its switches off.
         let policy = crate::policy::Policy::current();
         if policy.any() {
@@ -831,6 +830,7 @@ impl AppSettings {
                 return managed.apply_runtime_values();
             }
         }
+        voice_assistant::apply(self);
         crate::dictation::compatible_api::set_enabled(
             self.labs.compatible_rewrite && cfg!(target_os = "macos"),
         );

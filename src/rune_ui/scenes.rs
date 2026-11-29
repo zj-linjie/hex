@@ -856,6 +856,7 @@ pub(super) const SCENES: &[Scene] = &[
         scrawl_fixture(ui, true, |_| {});
         ui.settings.labs.annotate_agent_install = true;
         ui.agents = scrawl::Agents::fixture();
+    }),
     ("mac-assistant-needs-identity", |ui| {
         *ui = mac_fixture();
         ui.settings.labs.voice_assistant = true;

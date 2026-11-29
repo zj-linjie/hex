@@ -762,7 +762,10 @@ impl DictationHotkey {
                 | HotkeyAction::CancelShortcut
                 | HotkeyAction::Discard(_),
             ) => self.cancel_confirm.ended(),
-            Some(HotkeyAction::PasteLast | HotkeyAction::ModelSwitch | HotkeyAction::Translation) | None => {}
+            Some(
+                HotkeyAction::PasteLast | HotkeyAction::ModelSwitch | HotkeyAction::Translation,
+            )
+            | None => {}
         }
         action
     }
