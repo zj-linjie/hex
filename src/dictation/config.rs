@@ -2,8 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{OnceLock, RwLock};
 
 use crate::app_settings::DictationProcessingSettings;
-use crate::dictation::processor::{Profile, Profiles};
-use crate::dictation::text_replacements::ReplacementSet;
+use crate::dictation::processor::Profiles;
 
 static DICTATION_PROFILES: OnceLock<RwLock<Profiles>> = OnceLock::new();
 static READS_BROWSER: AtomicBool = AtomicBool::new(false);
@@ -11,7 +10,7 @@ static READS_WINDOW_TITLE: AtomicBool = AtomicBool::new(false);
 
 /// Whether anything the user set up looks at the page: a mode chosen by
 /// website, an OpenCode rewrite (its prompt names the site), a script
-/// transformation (it receives the page address), or Labs › Voice prompt
+/// transformation (it receives the page address), or Labs › Rewrite by voice
 /// (its request carries the browser host). Otherwise Hex never asks a
 /// browser for its page. On macOS, any of these, the voice prompt's lab
 /// included, can bring up the Automation prompt for the browser.
@@ -33,7 +32,7 @@ fn uses_scripts(settings: &DictationProcessingSettings) -> bool {
 }
 
 fn uses_browser(settings: &DictationProcessingSettings, voice_prompt: bool) -> bool {
-    // Labs › Voice prompt's request carries the browser host, so its lab
+    // Labs › Rewrite by voice's request carries the browser host, so its lab
     // asks for the page too.
     crate::dictation::modes::uses_page(settings) || voice_prompt
 }
@@ -73,28 +72,7 @@ fn dictation_profiles_lock() -> &'static RwLock<Profiles> {
 }
 
 fn build_dictation_profiles(settings: &DictationProcessingSettings) -> Profiles {
-    let global = &settings.default_mode;
-    let mut profiles = Profiles::new(
-        Profile::configured(
-            "Global",
-            ReplacementSet::default(),
-            global.transformations.clone(),
-            &global.post_processing,
-        )
-        .vocabulary(global.vocabulary.clone())
-        .speech(global.speech.clone()),
-    )
-    .global_replacements(ReplacementSet::new(&global.replacements));
-    for mode in &settings.modes {
-        let profile = Profile::from_mode(mode);
-        for application in &mode.applications {
-            profiles = profiles.application(application.clone(), profile.clone());
-        }
-        for host in &mode.browser_hosts {
-            profiles = profiles.browser_host(host.clone(), profile.clone());
-        }
-    }
-    profiles
+    Profiles::from_settings(settings)
 }
 
 #[cfg(test)]

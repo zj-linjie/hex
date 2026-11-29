@@ -46,6 +46,9 @@ impl LabsLink {
 const PANES: [(&str, Pane); 6] = [
     ("general", Pane::General),
     ("output", Pane::Output),
+    // Only while Labs › Modes editor shows it; otherwise `open` logs and
+    // leaves the window where it was.
+    ("modes", Pane::Modes),
     ("history", Pane::History),
     ("meetings", Pane::Meetings),
     ("voice-filter", Pane::VoiceFilter),

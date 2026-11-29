@@ -122,6 +122,10 @@ pub enum DictationPhase {
     /// The paste shortcut was sent. No platform confirms that the focused
     /// application accepted it, so this does not prove the text landed.
     Pasted,
+    /// No paste chord was sent: the text stayed on the clipboard, because the
+    /// window in front could not take one (the Windows desktop or a taskbar),
+    /// or Labs › Copy dictation only is on.
+    Copied,
     /// `hex dictation stop --print` received the text instead of a paste.
     Printed,
     Edited,
@@ -129,6 +133,8 @@ pub enum DictationPhase {
     // Retained so activity readers can decode records written by older releases.
     Logged,
     Repasted,
+    // Retained, like `Logged`, for records from before Option-Control-V
+    // was removed.
     MeetingPasted,
     Failed(String),
 }
@@ -137,6 +143,14 @@ pub enum DictationPhase {
 pub struct DictationProcessing {
     pub profile: String,
     pub latency_ms: u64,
+    /// The OpenCode rewrite model this processing ran against, as
+    /// `provider/id`: the one that answered, or on failure the one the request
+    /// asked for. Absent when no model was named (OpenCode's own default
+    /// answered, or an automatic choice failed before any model answered),
+    /// for the on-device Apple Intelligence cleanup pass, and in events
+    /// written before the model was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fallback: Option<String>,
 }
@@ -183,6 +197,10 @@ pub struct EventReader {
     discarding_record: bool,
     events: VecDeque<VoiceEvent>,
     current_context: Option<Option<String>>,
+    /// The file's first bytes when last read. The log trim
+    /// (`desktop::log_trim`) moves newer lines to the front in place, so a
+    /// changed head means the offset no longer points into the same records.
+    head: Vec<u8>,
     #[cfg(unix)]
     file_id: Option<(u64, u64)>,
 }
@@ -190,6 +208,7 @@ pub struct EventReader {
 const EVENT_RETENTION: usize = 1_024;
 const EVENT_WRITER_CAPACITY: usize = 1_024;
 const EVENT_READ_BUFFER_BYTES: usize = 16 * 1024;
+const HEAD_BYTES: usize = 64;
 // This is an observation-reader limit, not a limit on capture or persisted output.
 const MAX_EVENT_RECORD_BYTES: usize = 1024 * 1024;
 
@@ -440,6 +459,7 @@ impl EventReader {
             discarding_record: false,
             events: VecDeque::new(),
             current_context: None,
+            head: Vec::new(),
             #[cfg(unix)]
             file_id: None,
         }
@@ -466,6 +486,12 @@ impl EventReader {
             }
             self.file_id = Some(file_id);
         }
+        let mut head = Vec::with_capacity(HEAD_BYTES);
+        (&mut file).take(HEAD_BYTES as u64).read_to_end(&mut head)?;
+        if !head.starts_with(&self.head) {
+            self.reset();
+        }
+        self.head = head;
         file.seek(SeekFrom::Start(self.offset))?;
         // Read this snapshot only: a busy writer must not keep refresh chasing EOF.
         let mut appended = file.take(metadata.len() - self.offset);
@@ -555,6 +581,7 @@ impl EventReader {
         self.discarding_record = false;
         self.events.clear();
         self.current_context = None;
+        self.head.clear();
         #[cfg(unix)]
         {
             self.file_id = None;
@@ -640,6 +667,7 @@ mod tests {
             processing: Some(DictationProcessing {
                 profile: "slack".into(),
                 latency_ms: 321,
+                model: Some("anthropic/claude-haiku-4-5".into()),
                 fallback: Some("deadline exceeded".into()),
             }),
             reason: None,
@@ -654,11 +682,29 @@ mod tests {
                 processing: Some(DictationProcessing {
                     profile,
                     latency_ms: 321,
+                    model: Some(model),
                     fallback: Some(fallback),
                 }),
                 ..
-            } if profile == "slack" && fallback == "deadline exceeded"
+            } if profile == "slack"
+                && model == "anthropic/claude-haiku-4-5"
+                && fallback == "deadline exceeded"
         ));
+    }
+
+    /// Events and History entries written before the model was recorded still
+    /// decode, and name no model.
+    #[test]
+    fn dictation_processing_without_a_model_still_decodes() {
+        let decoded: DictationProcessing =
+            serde_json::from_str(r#"{"profile":"slack","latency_ms":321}"#).unwrap();
+
+        assert_eq!(decoded.model, None);
+        assert_eq!(decoded.fallback, None);
+        assert_eq!(
+            serde_json::to_string(&decoded).unwrap(),
+            r#"{"profile":"slack","latency_ms":321}"#
+        );
     }
 
     #[test]
@@ -797,6 +843,42 @@ mod tests {
         // A digit sequence can occur inside a millisecond timestamp, so check
         // the words instead.
         assert!(!written.contains("bank pin"), "{written}");
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_reader_starts_over_when_the_log_is_trimmed_under_it() {
+        let path = std::env::temp_dir().join(format!(
+            "hex-trimmed-reader-{}-{}.ndjson",
+            std::process::id(),
+            now_ms()
+        ));
+        let line = |timestamp_ms: u64| {
+            format!(
+                "{{\"kind\":\"api_server_stopped\",\"timestamp_ms\":{}}}\n",
+                100 + timestamp_ms
+            )
+        };
+        fs::write(&path, (1..=4).map(line).collect::<String>()).unwrap();
+        let mut reader = EventReader::open(&path);
+        reader.refresh().unwrap();
+        assert_eq!(reader.offset, fs::metadata(&path).unwrap().len());
+
+        // Newer lines arrive, then a trim keeps the newest ones from the front,
+        // so the file stays longer than the reader's offset.
+        let trimmed: String = (5..=12).map(line).collect();
+        fs::write(&path, &trimmed).unwrap();
+        assert!(trimmed.len() as u64 > reader.offset);
+        reader.refresh().unwrap();
+
+        // Read again from the start: exactly the trimmed file's events, none
+        // left from before the trim and none taken from its middle.
+        assert_eq!(reader.offset, trimmed.len() as u64);
+        assert_eq!(reader.events().len(), 8);
+        assert!(matches!(
+            reader.events().front(),
+            Some(VoiceEvent::ApiServerStopped { timestamp_ms: 105 })
+        ));
         fs::remove_file(path).unwrap();
     }
 

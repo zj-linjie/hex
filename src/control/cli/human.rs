@@ -6,6 +6,7 @@ use super::{
 };
 use crate::control::{ModelInfo, StatusReport, settings::SettingValue};
 use crate::dictation::vocabulary::VocabularyEntry;
+use scrawl_capture::model::format_length;
 
 /// Prints `reply` and returns its exit code.
 pub(crate) fn print(reply: ControlReply, output: Output) -> u8 {
@@ -75,8 +76,11 @@ pub(super) fn human_scrawl_capture(report: &crate::control::ScrawlCaptureReport)
             .missing_transcript
             .as_ref()
             .map_or_else(String::new, |why| format!(", no transcript ({why})"));
+        let stopped = last.audio_stopped_at_ms.map_or_else(String::new, |at| {
+            format!(", audio stopped at {}", format_length(at))
+        });
         out.push_str(&format!(
-            "Last: {} {}{words}{gaps}{missing}\n",
+            "Last: {} {}{words}{gaps}{stopped}{missing}\n",
             last.stage,
             last.bundle.display()
         ));
@@ -145,6 +149,12 @@ pub(super) fn human_capture_detail(detail: &crate::control::ScrawlCaptureDetail)
     }
     if let Some(note) = &detail.note {
         out.push_str(&format!("\nNote: {note}\n"));
+    }
+    if let Some(at) = detail.audio_stopped_at_ms {
+        out.push_str(&format!(
+            "\nAudio stopped at {}; the rest of this capture has no audio.\n",
+            format_length(at)
+        ));
     }
     match (&detail.missing_transcript, detail.transcript.trim()) {
         (Some(why), _) => out.push_str(&format!("\nNo transcript: {why}\n")),
@@ -319,6 +329,18 @@ pub(super) fn human_status(report: &StatusReport) -> String {
             ", not installed"
         }
     );
+    if let Some(fallback) = &model.fallback {
+        use crate::transcription::custom_models::FallbackReason;
+        let reason = match fallback.reason {
+            FallbackReason::Missing => "it is missing",
+            FallbackReason::Changed => "it changed since it was added",
+            FallbackReason::LabsOff => "its Labs toggle is off",
+        };
+        model_line.push_str(&format!(
+            "; using {} ({}) because {reason}",
+            fallback.name, fallback.language
+        ));
+    }
     if let Some(preparing) = &model.preparing {
         model_line.push_str(&format!(
             "; preparing {preparing} ({} MB)",
@@ -328,6 +350,15 @@ pub(super) fn human_status(report: &StatusReport) -> String {
     if let Some(error) = &model.error {
         model_line.push_str(&format!("; error: {error}"));
     }
+    // Where the model runs, when the running Hex reports it: on the CPU the
+    // line names only the backend, and macOS does not report one.
+    let speech = report
+        .model
+        .backend
+        .as_ref()
+        .map_or_else(String::new, |backend| {
+            format!("Speech       {}\n", speech_backend(backend))
+        });
     let features = &report.features;
     let permissions = &report.permissions;
     let permission_line = if permissions.ready {
@@ -355,6 +386,7 @@ pub(super) fn human_status(report: &StatusReport) -> String {
          Capture      {capture}{pending}\n\
          Meeting      {meeting}\n\
          Model        {model_line}\n\
+         {speech}\
          Features     meetings {}, release mic while idle {}, history {}\n\
          Permissions  {permission_line}\n\
          Window       {window}\n\
@@ -376,4 +408,37 @@ pub(super) fn human_status(report: &StatusReport) -> String {
             names => names.join(", "),
         },
     )
+}
+
+/// The loaded speech model's device as a person reads it: "Vulkan — AMD
+/// Radeon RX 9060 XT", or "CPU (GPU start crashed twice)".
+fn speech_backend(backend: &crate::transcription::SpeechBackend) -> String {
+    let mut line = backend_name(&backend.kind);
+    if backend.kind != "cpu" && !backend.device.is_empty() && backend.device != line {
+        line.push_str(" — ");
+        line.push_str(&backend.device);
+    }
+    if backend.crash_fallback && backend.kind == "cpu" {
+        line.push_str(" (GPU start crashed twice)");
+    }
+    line
+}
+
+/// A backend's kind as its product spells it: "Vulkan", "CUDA", "ROCm", "CPU".
+fn backend_name(kind: &str) -> String {
+    match kind {
+        "cpu" => "CPU".into(),
+        "cuda" => "CUDA".into(),
+        "gpu" => "GPU".into(),
+        "metal" => "Metal".into(),
+        "rocm" => "ROCm".into(),
+        "vulkan" => "Vulkan".into(),
+        other => {
+            let mut characters = other.chars();
+            match characters.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + characters.as_str(),
+                None => "Unknown".into(),
+            }
+        }
+    }
 }

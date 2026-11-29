@@ -1,11 +1,13 @@
 //! Shortcut keys a Labs feature allows, and the repair that puts a saved
 //! shortcut on one back while the feature is off: mouse buttons (Labs ›
 //! Mouse shortcuts, macOS), Menu, Pause, or Scroll Lock (Labs › Special
-//! keys alone, Linux), the ISO section key (Labs › Section key alone, Linux
-//! and macOS), shortcuts without a key (Labs › Double-tap on a lone
-//! modifier, macOS), and the persisted double-tap mode those need.
+//! keys alone, Linux), Caps Lock or a navigation key alone (the same Lab,
+//! Windows), the ISO section key (Labs › § key alone, Linux
+//! and macOS), the microphone key (Labs › Microphone key alone, macOS),
+//! shortcuts without a key (Labs › Double-tap Option, Command, or
+//! Globe, macOS), and the persisted double-tap mode those need.
 
-use super::hotkeys::ISO_SECTION_KEY_CODE;
+use super::hotkeys::{ISO_SECTION_KEY_CODE, MICROPHONE_KEY_CODE};
 use super::{AppSettings, HotkeyBinding, HotkeyKey, MAX_EXTRA_DICTATION_SHORTCUTS};
 
 impl HotkeyKey {
@@ -21,7 +23,7 @@ impl HotkeyKey {
             || matches!(name.trim().to_ascii_lowercase().as_str(), "menu" | "pause")
     }
 
-    /// The § key, left of 1 on ISO keyboards, which Labs › Section key
+    /// The § key, left of 1 on ISO keyboards, which Labs › § key
     /// alone lets a shortcut use on its own (issue 1050). macOS knows it by
     /// virtual key code too, because a dead-key layout labels it `^`, `´`,
     /// or `` ` `` rather than §.
@@ -35,6 +37,13 @@ impl HotkeyKey {
     pub fn section_name(name: &str) -> bool {
         let name = name.trim();
         name == "§" || name.eq_ignore_ascii_case("section")
+    }
+
+    /// The microphone (dictation) key in a laptop keyboard's top row, which
+    /// Labs › Microphone key alone lets a macOS shortcut use on its own. It
+    /// has no character, so the code is the only name it has.
+    pub fn is_microphone(&self) -> bool {
+        cfg!(target_os = "macos") && !self.is_mouse() && self.code == MICROPHONE_KEY_CODE
     }
 
     /// Insert, Home, End, Page Up, or Page Down: keys that type nothing,
@@ -55,6 +64,29 @@ impl HotkeyKey {
             "insert" | "home" | "end" | "pageup" | "pagedown"
         )
     }
+
+    /// Caps Lock, which Labs › Special keys alone lets a Windows shortcut
+    /// use alone. Hex keeps the press, so the lock never flips.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub fn is_caps_lock(&self) -> bool {
+        !self.is_mouse() && Self::caps_lock_name(&self.label)
+    }
+
+    /// Whether `name` names Caps Lock: `capslock`, `caps_lock`, or
+    /// `Caps Lock`.
+    pub fn caps_lock_name(name: &str) -> bool {
+        name.trim()
+            .replace([' ', '_'], "")
+            .eq_ignore_ascii_case("capslock")
+    }
+
+    /// Whether `label` names a function key (`F1`–`F20`, any case).
+    pub fn is_function_name(label: &str) -> bool {
+        label
+            .strip_prefix(['F', 'f'])
+            .and_then(|number| number.parse::<u8>().ok())
+            .is_some_and(|number| (1..=20).contains(&number))
+    }
 }
 
 impl HotkeyBinding {
@@ -64,9 +96,23 @@ impl HotkeyBinding {
         self.modifiers.is_empty() && self.key.as_ref().is_some_and(HotkeyKey::is_navigation)
     }
 
+    /// Caps Lock or a navigation key alone: the keys a Windows shortcut may
+    /// use by themselves only with Labs › Special keys alone.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub fn is_lone_windows_special_key(&self) -> bool {
+        self.is_lone_navigation_key()
+            || (self.modifiers.is_empty() && self.key.as_ref().is_some_and(HotkeyKey::is_caps_lock))
+    }
+
     /// The § key alone (`HotkeyKey::is_section`).
     pub fn is_lone_section_key(&self) -> bool {
         self.modifiers.is_empty() && self.key.as_ref().is_some_and(HotkeyKey::is_section)
+    }
+
+    /// A binding whose key is the microphone key (`HotkeyKey::is_microphone`),
+    /// with or without modifiers.
+    pub fn uses_microphone_key(&self) -> bool {
+        self.key.as_ref().is_some_and(HotkeyKey::is_microphone)
     }
 }
 
@@ -80,14 +126,14 @@ pub(super) fn is_scroll_lock(name: &str) -> bool {
 impl AppSettings {
     /// Whether Labs › Special keys alone is on: on Linux a shortcut may use
     /// Menu, Pause, or Scroll Lock; on Windows, which takes those anyway,
-    /// a navigation key alone.
+    /// Caps Lock or a navigation key alone.
     pub fn special_keys_allowed(&self) -> bool {
         cfg!(any(target_os = "linux", target_os = "windows"))
             && self.labs.standalone_special_keys
             && crate::labs::Feature::StandaloneSpecialKeys.shipped()
     }
 
-    /// Whether Labs › Section key alone is on: on Linux and macOS a shortcut
+    /// Whether Labs › § key alone is on: on Linux and macOS a shortcut
     /// may be the ISO section key, left of 1, with no modifier.
     pub fn section_key_allowed(&self) -> bool {
         cfg!(any(target_os = "linux", target_os = "macos"))
@@ -95,7 +141,16 @@ impl AppSettings {
             && crate::labs::Feature::SectionKeyAlone.shipped()
     }
 
-    /// Whether Labs › Double-tap on a lone modifier is on: Double-tap
+    /// Whether Labs › Microphone key alone is on: on macOS a shortcut may be
+    /// the microphone (dictation) key in a laptop keyboard's top row with no
+    /// modifier.
+    pub fn microphone_key_allowed(&self) -> bool {
+        cfg!(target_os = "macos")
+            && self.labs.microphone_key
+            && crate::labs::Feature::MicrophoneKeyAlone.shipped()
+    }
+
+    /// Whether Labs › Double-tap Option, Command, or Globe is on: Double-tap
     /// shortcut mode accepts a dictation shortcut without a key (macOS).
     pub fn double_tap_modifiers_allowed(&self) -> bool {
         cfg!(target_os = "macos")
@@ -120,7 +175,7 @@ impl AppSettings {
         }
     }
 
-    /// With Labs › Section key alone off, a Linux or macOS shortcut on the
+    /// With Labs › § key alone off, a Linux or macOS shortcut on the
     /// ISO section key alone goes back to its default (an optional one is
     /// unbound), so the listener never registers one. The section key with a
     /// modifier is unaffected.
@@ -130,8 +185,20 @@ impl AppSettings {
         }
         if self.reset_shortcuts(HotkeyBinding::is_lone_section_key) {
             tracing::info!(
-                "reset section-key shortcuts without a modifier: Labs › Section key alone is off"
+                "reset section-key shortcuts without a modifier: Labs › § key alone is off"
             );
+        }
+    }
+
+    /// With Labs › Microphone key alone off, a macOS shortcut on the
+    /// microphone key, with or without a modifier, goes back to its default
+    /// (an optional one is unbound), so the listener never registers one.
+    pub(crate) fn repair_microphone_key(&mut self) {
+        if self.microphone_key_allowed() || !cfg!(target_os = "macos") {
+            return;
+        }
+        if self.reset_shortcuts(HotkeyBinding::uses_microphone_key) {
+            tracing::info!("reset microphone-key shortcuts: Labs › Microphone key alone is off");
         }
     }
 
@@ -165,12 +232,12 @@ impl AppSettings {
                 "reset Menu, Pause, and Scroll Lock shortcuts: Labs › Special keys alone is off"
             );
         }
-        // Windows: a navigation key alone needs the toggle.
+        // Windows: Caps Lock or a navigation key alone needs the toggle.
         if cfg!(target_os = "windows")
-            && self.reset_shortcuts(HotkeyBinding::is_lone_navigation_key)
+            && self.reset_shortcuts(HotkeyBinding::is_lone_windows_special_key)
         {
             tracing::info!(
-                "reset navigation-key shortcuts without a modifier: Labs › Special keys alone is off"
+                "reset Caps Lock and navigation-key shortcuts without a modifier: Labs › Special keys alone is off"
             );
         }
     }
@@ -178,7 +245,7 @@ impl AppSettings {
     /// Labs › More dictation shortcuts keeps at most
     /// [`MAX_EXTRA_DICTATION_SHORTCUTS`] rows, and each row's mode folds to
     /// one its binding can trigger (double-tap only needs a key, or Labs ›
-    /// Double-tap on a lone modifier). The rows stay saved while the Lab is
+    /// Double-tap Option, Command, or Globe). The rows stay saved while the Lab is
     /// off.
     pub(crate) fn repair_extra_dictation_shortcuts(&mut self) {
         self.extra_dictation_hotkeys
@@ -191,66 +258,40 @@ impl AppSettings {
         }
     }
 
-    /// Puts back every shortcut `matches`: dictation, Paste last dictation,
-    /// and Annotate to their defaults, the optional ones unbound. Returns
-    /// whether any changed.
-    pub(super) fn reset_shortcuts(&mut self, matches: impl Fn(&HotkeyBinding) -> bool) -> bool {
-        let mut reset = false;
-        if matches(&self.dictation_hotkey) {
-            self.dictation_hotkey = HotkeyBinding::default();
-            reset = true;
-        }
-        if matches(&self.voice_assistant.hotkey) {
-            self.voice_assistant.hotkey = super::VoiceAssistantSettings::default().hotkey;
-            reset = true;
-        }
-        if self.paste_last_hotkey.as_ref().is_some_and(&matches) {
-            self.paste_last_hotkey = Some(HotkeyBinding::paste_last_default());
-            reset = true;
-        }
-        if self.raw_dictation_hotkey.as_ref().is_some_and(&matches) {
-            self.raw_dictation_hotkey = None;
-            reset = true;
-        }
-        if self.typed_text_hotkey.as_ref().is_some_and(&matches) {
-            self.typed_text_hotkey = None;
-            reset = true;
-        }
-        if self.second_dictation_hotkey.as_ref().is_some_and(&matches) {
-            self.second_dictation_hotkey = None;
-            reset = true;
-        }
-        for row in &mut self.extra_dictation_hotkeys {
-            if row.binding.as_ref().is_some_and(&matches) {
-                row.binding = None;
-                reset = true;
-            }
-        }
-        if self.terminal_paste_hotkey.as_ref().is_some_and(&matches) {
-            self.terminal_paste_hotkey = None;
-            reset = true;
-        }
-        #[cfg(hex_capture)]
-        if matches(&self.capture.hotkey) {
-            self.capture.hotkey = HotkeyBinding::capture_default();
-            reset = true;
-        }
-        #[cfg(hex_capture)]
-        if self.capture.replay_hotkey.as_ref().is_some_and(&matches) {
-            self.capture.replay_hotkey = None;
-            reset = true;
-        }
-        if self
-            .screenshots
-            .record_hotkey
-            .as_ref()
-            .is_some_and(&matches)
-        {
-            self.screenshots.record_hotkey = None;
-            reset = true;
-        }
-        reset
+    /// Clears a saved Dictate without processing or Paste last dictation
+    /// shortcut that shares the dictation shortcut's chord. Neither is
+    /// filtered at runtime the way the Lab shortcuts' `active_*` accessors
+    /// are ([`AppSettings::hotkey_in_use`]), so a shared chord would start
+    /// both captures.
+    pub(crate) fn clear_shortcuts_sharing_dictation(&mut self) {
+        let dictation = self.dictation_hotkey.clone();
+        clear_shared_shortcut(
+            &dictation,
+            &mut self.raw_dictation_hotkey,
+            "Dictate without processing",
+        );
+        clear_shared_shortcut(
+            &dictation,
+            &mut self.paste_last_hotkey,
+            "Paste last dictation",
+        );
     }
+}
+
+/// Clears `binding` when it shares `dictation`'s chord, naming it in the log.
+fn clear_shared_shortcut(
+    dictation: &HotkeyBinding,
+    binding: &mut Option<HotkeyBinding>,
+    name: &str,
+) {
+    if !binding
+        .as_ref()
+        .is_some_and(|saved| saved.overlaps(dictation))
+    {
+        return;
+    }
+    tracing::warn!("cleared a shortcut that shares the dictation shortcut: {name}");
+    *binding = None;
 }
 
 #[cfg(test)]
@@ -360,6 +401,26 @@ mod tests {
     }
 
     #[test]
+    fn caps_lock_is_named_in_any_spelling_and_alone_is_a_windows_special_key() {
+        for name in ["capslock", "caps_lock", "Caps Lock", " caps lock "] {
+            assert!(HotkeyKey::caps_lock_name(name), "{name}");
+            assert_eq!(HotkeyKey::named(name).label, "Caps Lock");
+        }
+        assert!(!HotkeyKey::caps_lock_name("scroll lock"));
+        let caps_lock = |modifiers: HotkeyModifiers| HotkeyBinding {
+            modifiers,
+            key: Some(HotkeyKey::named("capslock")),
+        };
+        assert!(caps_lock(Default::default()).is_lone_windows_special_key());
+        let with_control = HotkeyModifiers {
+            control: Some(crate::app_settings::ModifierSide::Either),
+            ..Default::default()
+        };
+        assert!(!caps_lock(with_control).is_lone_windows_special_key());
+        assert!(!menu().is_lone_windows_special_key());
+    }
+
+    #[test]
     fn menu_pause_and_scroll_lock_are_the_special_keys() {
         for name in ["menu", "Pause", "scrolllock", "scroll_lock", "Scroll Lock"] {
             assert!(HotkeyKey::special_name(name), "{name}");
@@ -462,5 +523,69 @@ mod tests {
         settings.dictation_hotkey = dead_key.clone();
         settings.repair_section_key();
         assert_eq!(settings.dictation_hotkey, dead_key);
+    }
+
+    /// Issue 181: off, a saved microphone-key shortcut goes back to its
+    /// default on macOS, with or without a modifier; with the toggle on,
+    /// either stays.
+    #[test]
+    fn a_microphone_key_shortcut_goes_back_to_its_default_while_its_labs_toggle_is_off() {
+        let microphone = HotkeyBinding {
+            modifiers: Default::default(),
+            key: Some(HotkeyKey {
+                code: MICROPHONE_KEY_CODE,
+                label: "Mic".into(),
+            }),
+        };
+        assert_eq!(microphone.uses_microphone_key(), cfg!(target_os = "macos"));
+        assert!(
+            !HotkeyKey::named("f5").is_microphone(),
+            "F5 is not the microphone key"
+        );
+        let with_control = HotkeyBinding {
+            modifiers: super::super::HotkeyModifiers::control_option(),
+            key: Some(HotkeyKey {
+                code: MICROPHONE_KEY_CODE,
+                label: "Mic".into(),
+            }),
+        };
+        assert_eq!(
+            with_control.uses_microphone_key(),
+            cfg!(target_os = "macos")
+        );
+        let mut settings = AppSettings {
+            dictation_hotkey: microphone.clone(),
+            raw_dictation_hotkey: Some(with_control.clone()),
+            cancel_hotkey: microphone.clone(),
+            screenshots: crate::app_settings::ScreenshotSettings {
+                hotkey: with_control.clone(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut on = settings.clone();
+        on.labs.microphone_key = true;
+        on.repair_microphone_key();
+        assert_eq!(on.dictation_hotkey, microphone);
+        assert_eq!(on.raw_dictation_hotkey, Some(with_control.clone()));
+        assert_eq!(on.cancel_hotkey, microphone);
+        assert_eq!(on.screenshots.hotkey, with_control.clone());
+        settings.repair_microphone_key();
+        if cfg!(target_os = "macos") {
+            assert!(on.microphone_key_allowed());
+            assert_eq!(settings.dictation_hotkey, HotkeyBinding::default());
+            assert_eq!(settings.raw_dictation_hotkey, None);
+            assert_eq!(settings.cancel_hotkey, HotkeyBinding::cancel_default());
+            assert_eq!(
+                settings.screenshots.hotkey,
+                HotkeyBinding::screenshot_default()
+            );
+        } else {
+            assert!(!on.microphone_key_allowed());
+            assert_eq!(settings.dictation_hotkey, microphone);
+            assert_eq!(settings.cancel_hotkey, microphone);
+            assert_eq!(settings.screenshots.hotkey, with_control);
+            assert_eq!(settings.raw_dictation_hotkey, Some(with_control));
+        }
     }
 }
