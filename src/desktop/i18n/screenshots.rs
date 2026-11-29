@@ -76,6 +76,7 @@ pub(super) fn merged(
         ],
         Language::Hungarian => &[
             HUNGARIAN,
+            super::extras::HUNGARIAN,
             super::agents::HUNGARIAN,
             super::signature::HUNGARIAN,
             super::clipboard_phrase::HUNGARIAN,
