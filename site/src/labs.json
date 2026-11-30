@@ -1015,6 +1015,72 @@
       "title": "Confirm long cancels"
     },
     {
+      "added": "2026-11-03",
+      "group": "dictation",
+      "groupTitle": "Dictation",
+      "id": "voice-assistant",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Talk to your Xiaozhi assistant",
+      "title": "Voice Assistant"
+    },
+    {
+      "added": "2026-11-06",
+      "group": "output",
+      "groupTitle": "Output",
+      "id": "compatible-rewrite",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Rewrite dictation through a configured text model",
+      "title": "Compatible text model"
+    },
+    {
+      "added": "2026-11-08",
+      "group": "output",
+      "groupTitle": "Output",
+      "id": "skip-short-deepseek",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Skip DeepSeek rewriting for 20 characters or fewer",
+      "title": "Skip DeepSeek for short dictations"
+    },
+    {
+      "added": "2026-11-09",
+      "group": "output",
+      "groupTitle": "Output",
+      "id": "translation",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Look up English words and phrases in Simplified Chinese, with phonetics and speech",
+      "title": "Translation"
+    },
+    {
+      "added": "2026-11-30",
+      "group": "history",
+      "groupTitle": "History",
+      "id": "hotfix",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Review vocabulary suggestions from retained dictation differences",
+      "title": "Hotword corrections"
+    },
+    {
+      "added": "2026-11-13",
+      "group": "history",
+      "groupTitle": "History",
+      "id": "transfers",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Receive queued text, images, and files from Hex Mobile on this Mac",
+      "title": "Transfers"
+    },
+    {
       "added": "2026-11-25",
       "group": "shortcuts",
       "groupTitle": "Shortcuts",

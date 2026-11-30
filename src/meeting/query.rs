@@ -947,7 +947,7 @@ fn soundex(word: &str) -> Option<String> {
 
 /// Soundex without its four-character cap or padding: the first letter, then
 /// every consonant sound (`cappuccino` and `capuchin` are both `c125`).
-fn sound_key(word: &str) -> Option<String> {
+pub(crate) fn sound_key(word: &str) -> Option<String> {
     let mut characters = word.chars().filter(char::is_ascii_alphabetic);
     let first = characters.next()?;
     let code = |character: char| match character {
@@ -976,7 +976,7 @@ fn sound_key(word: &str) -> Option<String> {
 }
 
 /// Optimal string alignment distance, or `None` when above `limit`.
-fn edit_distance(left: &str, right: &str, limit: usize) -> Option<usize> {
+pub(crate) fn edit_distance(left: &str, right: &str, limit: usize) -> Option<usize> {
     let left = left.chars().collect::<Vec<_>>();
     let right = right.chars().collect::<Vec<_>>();
     if left.len().abs_diff(right.len()) > limit {

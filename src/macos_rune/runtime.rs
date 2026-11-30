@@ -57,6 +57,12 @@ pub(super) fn run_runtime(
         activity,
         last_completed_at,
         started_at: shared.started_at,
+        hotfix: crate::app_paths::support_dir().ok().map(|dir| {
+            crate::hotfix::Runtime::open(
+                &dir,
+                super::runtime().and_then(|runtime| runtime.history()),
+            )
+        }),
     };
     let mut settings_checked = Instant::now();
     loop {
@@ -77,6 +83,15 @@ pub(super) fn run_runtime(
             runtime.reload_settings();
         }
         runtime.tick();
+        let hotfix_changed = runtime.hotfix.as_mut().is_some_and(|hotfix| {
+            let view = hotfix.tick(crate::history::now_ms(), runtime.settings.history_retention);
+            let mut published = lock(&shared.hotfix);
+            if **published == view {
+                return false;
+            }
+            *published = Arc::new(view);
+            true
+        });
         runtime.refresh_activity();
         let published = Arc::new(runtime.publish());
         let changed = {
@@ -97,7 +112,7 @@ pub(super) fn run_runtime(
             }
             changed
         };
-        if changed {
+        if changed || hotfix_changed {
             for wake in lock(&shared.wakers).iter() {
                 wake();
             }
@@ -124,6 +139,7 @@ pub(super) enum AutomaticSwitch {
 
 pub(super) struct Runtime {
     pub(super) settings: AppSettings,
+    pub(super) hotfix: Option<crate::hotfix::Runtime>,
     pub(super) preparation: TranscriptionPreparation,
     pub(super) keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher,
     /// Labs › Switch model with app: the foreground application's mode choice.
@@ -187,6 +203,15 @@ impl Runtime {
             }
             Request::SwapModel => self.swap_model(),
             Request::ReloadSettings => self.reload_settings(),
+            Request::Hotfix(command) => {
+                if let Some(hotfix) = &mut self.hotfix {
+                    hotfix.handle(
+                        command,
+                        crate::history::now_ms(),
+                        self.settings.history_retention,
+                    );
+                }
+            }
             Request::Desktop(_)
             | Request::CaptureShortcutFor(_)
             | Request::CancelShortcut

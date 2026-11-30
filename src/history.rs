@@ -268,16 +268,26 @@ struct LoadedHistory {
 /// Read one atomic file snapshot without recovery, pruning writes, or workers.
 /// Opening once pins the old or new inode while the app replaces the file.
 pub fn read_snapshot(path: &std::path::Path) -> io::Result<Vec<HistoryEntry>> {
+    read_open_snapshot(open_snapshot(path)?)
+}
+
+fn open_snapshot(path: &std::path::Path) -> io::Result<Option<fs::File>> {
+    match fs::File::open(path) {
+        Ok(file) => Ok(Some(file)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn read_open_snapshot(file: Option<fs::File>) -> io::Result<Vec<HistoryEntry>> {
     use std::io::Read;
+    let Some(file) = file else {
+        return Ok(Vec::new());
+    };
     // Text can expand sixfold when JSON-escaped, plus bounded metadata.
     const MAX_FILE_BYTES: u64 = (MAX_TOTAL_TEXT_BYTES * 6
         + MAX_ENTRIES * (6 * (2 * MAX_LABEL_BYTES + MAX_FALLBACK_BYTES) + 1_024))
         as u64;
-    let file = match fs::File::open(path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
     let mut bytes = Vec::new();
     file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_FILE_BYTES {
@@ -977,6 +987,20 @@ impl History {
 
     pub fn set_retention(&self, retention: HistoryRetention) -> io::Result<()> {
         self.synced().set_retention(retention, now_ms())
+    }
+
+    /// Pin the file after any active dictation write and before a new one
+    /// can receive its timestamp. Stage the read outside the History lock.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn ordered_snapshot(&self, until: u64) -> io::Result<(u64, Vec<HistoryEntry>)> {
+        let (until, file) = {
+            let store = self.store.lock().unwrap_or_else(|error| error.into_inner());
+            (
+                until.min(now_ms().saturating_sub(1)),
+                open_snapshot(&store.path)?,
+            )
+        };
+        Ok((until, read_open_snapshot(file)?))
     }
 
     /// Bounded snapshot of matching entries, newest first.

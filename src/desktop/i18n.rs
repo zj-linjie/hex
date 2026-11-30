@@ -20,6 +20,7 @@ mod extras;
 mod failures;
 mod french;
 mod history;
+mod hotfix;
 mod hud_height;
 mod hungarian;
 mod labs;
@@ -408,6 +409,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .iter()
         .chain(extras::TRANSLATIONS)
         .chain(transfers::TRANSLATIONS)
+        .chain(hotfix::TRANSLATIONS)
         .chain(meetings::TRANSLATIONS)
         .chain(labs::TRANSLATIONS)
         .chain(meeting_audio_source::TRANSLATIONS)
@@ -725,6 +727,7 @@ mod tests {
         include_str!("../rune_ui/vocabulary.rs"),
         include_str!("../rune_ui/translation/mod.rs"),
         include_str!("../rune_ui/transfers/mod.rs"),
+        include_str!("../rune_ui/hotfix.rs"),
         #[cfg(target_os = "macos")]
         include_str!("../transfers/macos.rs"),
         include_str!("../rune_ui/translation/content.rs"),

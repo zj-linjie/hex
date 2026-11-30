@@ -257,7 +257,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, reduced: bool, layer: &mut Vec<El>) -> El 
         content = content.child(typed_text(ui, p));
     }
     #[cfg(target_os = "macos")]
-    if ui.settings.labs.compatible_rewrite {
+    if ui.settings.labs.compatible_rewrite || super::Pane::Hotfix.shown(ui) {
         content = content.child(compatible_settings(ui, p));
     }
     if !processing.modes.is_empty() {
@@ -275,42 +275,50 @@ fn compatible_settings(ui: &Ui, p: Paint) -> El {
         .dictation_processing
         .default_mode
         .post_processing;
-    let selected = if config.compatible.selected {
-        tr("Compatible model")
-    } else if config.enabled {
-        "OpenCode"
-    } else {
-        tr("Off")
-    };
-    let mut panel = col()
-        .key("compatible-settings")
-        .gap(8.0)
-        .child(text(tr("Text rewrite")).font(p.k.ty.ui).color(p.text()))
-        .child(
-            text(tr_fill("Selected: {}", selected))
+    let rewrite = ui.settings.labs.compatible_rewrite;
+    let mut panel = col().key("compatible-settings").gap(8.0).child(
+        text(if rewrite {
+            tr("Text rewrite")
+        } else {
+            tr("Compatible model")
+        })
+        .font(p.k.ty.ui)
+        .color(p.text()),
+    );
+    if rewrite {
+        let selected = if config.compatible.selected {
+            tr("Compatible model")
+        } else if config.enabled {
+            "OpenCode"
+        } else {
+            tr("Off")
+        };
+        panel = panel.child(
+                text(tr_fill("Selected: {}", selected))
+                    .font(DESCRIPTION)
+                    .color(p.muted()),
+            )
+            .child(
+                text(tr(
+                    "A cloud service receives your transcript. Local addresses stay on this computer.",
+                ))
                 .font(DESCRIPTION)
                 .color(p.muted()),
-        )
-        .child(
-            text(tr(
-                "A cloud service receives your transcript. Local addresses stay on this computer.",
-            ))
-            .font(DESCRIPTION)
-            .color(p.muted()),
-        );
-    let mut choices = row().key("compatible-choices").gap(8.0);
-    for (label, mode) in [(tr("Off"), 0), ("OpenCode", 1), (tr("Compatible model"), 2)] {
-        choices = choices.child(
-            Button::new(label)
-                .variant(ButtonVariant::Ghost)
-                .on_press(move |ui: &mut Ui| {
-                    select_compatible_mode(ui, mode);
-                })
-                .build_push(p.k)
-                .key(format!("compatible-choice-{mode}")),
-        );
+            );
+        let mut choices = row().key("compatible-choices").gap(8.0);
+        for (label, mode) in [(tr("Off"), 0), ("OpenCode", 1), (tr("Compatible model"), 2)] {
+            choices = choices.child(
+                Button::new(label)
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(move |ui: &mut Ui| {
+                        select_compatible_mode(ui, mode);
+                    })
+                    .build_push(p.k)
+                    .key(format!("compatible-choice-{mode}")),
+            );
+        }
+        panel = panel.child(choices);
     }
-    panel = panel.child(choices);
     if !ui.output.compatible_editing {
         panel = panel.child(
             Button::new(tr("Configure model"))

@@ -37,6 +37,7 @@ pub(crate) enum Request {
     CancelModel,
     /// The window saved `settings.json`; adopt it.
     ReloadSettings,
+    Hotfix(crate::hotfix::Command),
 }
 
 /// A shortcut the listener registers.

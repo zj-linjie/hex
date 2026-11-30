@@ -5,6 +5,11 @@ with optional "sounds like" spellings a transcript may show instead. An empty
 list (the default) changes nothing. The window edits the list on macOS,
 Linux, and Windows; the `hex vocabulary` commands are macOS only for now.
 
+
+[Hotword corrections](hotword-corrections.md) on macOS can suggest additions
+and misheard spellings from retained dictations. Confirmed selections merge
+into this shared list and can be read through `hex vocabulary list`.
+
 ```ts
 General › Vocabulary   // vocabulary.settings; after Language
 ├── Row value -> "None", "1 term", "N terms" -> opens the Vocabulary sheet

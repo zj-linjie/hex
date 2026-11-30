@@ -24,6 +24,8 @@ mod found_choice;
 mod fun;
 mod general;
 mod history;
+#[cfg(target_os = "macos")]
+mod hotfix;
 mod transfers;
 #[cfg(target_os = "macos")]
 pub(crate) use transfers::imported as transfer_imported;
@@ -105,7 +107,7 @@ use onboarding_kit::live::Page;
 use scenes::{SCENES, Scene, fixture, mac_fixture, portal_fixture};
 use settings::Capture;
 pub(crate) use shortcut_rule::shortcut_rules;
-use sidebar::{BuildKind, Pane, pane_header, sidebar};
+use sidebar::{BuildKind, Pane, leave_hidden_pane, pane_header, sidebar};
 
 /// How long typing pauses before a text field's edit is saved.
 const DRAFT_DELAY: Duration = Duration::from_millis(250);
@@ -706,6 +708,8 @@ pub(crate) struct Ui {
     duck_volume_drag: Option<f32>,
     models: models::Models,
     history: history::HistoryPane,
+    #[cfg(target_os = "macos")]
+    hotfix: hotfix::PaneState,
     /// Labs › Transcribe dropped audio: the drop target, its queue, and the
     /// toast of the file running or the last one's outcome.
     drop: drop_transcribe::DropTranscribe,
@@ -853,6 +857,8 @@ impl Ui {
             duck_volume_drag: None,
             models: models::Models::default(),
             history: history::HistoryPane::default(),
+            #[cfg(target_os = "macos")]
+            hotfix: hotfix::PaneState::default(),
             drop: drop_transcribe::DropTranscribe::default(),
             transfers: transfers::TransfersPane::default(),
             #[cfg(hex_capture)]
@@ -1406,6 +1412,10 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
             && ui.window.as_ref().is_some_and(rune::AppHandle::is_visible),
     );
     changed |= history::poll(ui);
+    #[cfg(target_os = "macos")]
+    {
+        changed |= hotfix::poll(ui);
+    }
     #[cfg(hex_capture)]
     let mut changed = scrawl::poll_list(ui) | changed;
     #[cfg(all(target_os = "macos", hex_capture))]
@@ -1526,23 +1536,6 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed | settings::advance_capture(ui, clock, tx)
 }
 
-/// Adopted settings may hide the pane on screen: the Hex Microphone turned off
-/// from `hex settings` hides Voice Filter, and Labs › Modes editor turned off
-/// while the editor shows hides Modes. The window leaves, Output standing in
-/// for the editor it replaced. Returns whether the pane moved.
-fn leave_hidden_pane(ui: &mut Ui) -> bool {
-    if ui.pane.shown(ui) {
-        return false;
-    }
-    ui.pane = match ui.pane {
-        Pane::Modes => Pane::Output,
-        _ => Pane::General,
-    };
-    ui.close_modal();
-    ui.open = None;
-    true
-}
-
 // ---------------------------------------------------------------------------
 // View
 
@@ -1567,6 +1560,8 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         ),
         Pane::Modes => modes::pane(ui, p, &mut layer),
         Pane::History => history::pane(ui, p, &mut layer),
+        #[cfg(target_os = "macos")]
+        Pane::Hotfix => hotfix::pane(ui, p),
         Pane::Transfers => (Vec::new(), transfers::pane(ui, p)),
         Pane::Meetings => meetings::pane(ui, p, &mut layer),
         #[cfg(hex_capture)]

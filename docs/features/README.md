@@ -39,6 +39,9 @@ phonetics, local speech, a pane, and Control-Option-T for an independent
 window; merged into the personal fork's `dev`, with verification limits in its map.
 [Transfers](transfers.md) is the macOS Labs inbox for queued text, images,
 and files from Hex Mobile, off by default and kept until deleted locally.
+[Hotword corrections](hotword-corrections.md) is the macOS Labs opt-in for
+reviewing vocabulary suggestions from retained dictation differences.
+Analysis can run manually or on a separately authorized schedule.
 [Labs](labs.md) gives every unfinished feature its own switch, off by
 default, listed under collapsible groups (Dictation, Output, History,
 Meetings, Annotate, Shortcuts, Models) with only this OS's labs.

@@ -418,13 +418,13 @@ impl Pump {
     /// Saves a vocabulary edit as the window would, then lets the runtime and
     /// an open window adopt it.
     fn edit_vocabulary(&mut self, command: &ControlCommand) -> Result<ControlReply, ControlError> {
-        let mut settings = load()?;
-        let base = settings.clone();
-        let reply = control::edit_vocabulary(&mut settings.vocabulary, command)?;
+        let (reply, _) =
+            AppSettings::edit_vocabulary(|entries| control::edit_vocabulary(entries, command))
+                .map_err(|error| {
+                    ControlError::new("internal", format!("couldn't save: {error:#}"))
+                })?;
+        let reply = reply?;
         if matches!(reply, ControlReply::Done { changed: true, .. }) {
-            base.update(&settings).map_err(|error| {
-                ControlError::new("internal", format!("couldn't save: {error:#}"))
-            })?;
             let _ = self.runtime.send(Request::ReloadSettings);
         }
         Ok(reply)
@@ -1071,6 +1071,7 @@ mod tests {
         ));
         let mut runtime = super::super::runtime::Runtime {
             settings: Default::default(),
+            hotfix: None,
             keyboard_switcher: crate::transcription::keyboard_model_switching::Switcher::new(
                 Default::default(),
                 None,

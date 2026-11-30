@@ -48,6 +48,10 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         panes.push(Pane::Modes);
     }
     panes.push(Pane::History);
+    #[cfg(target_os = "macos")]
+    if Pane::Hotfix.shown(ui) {
+        panes.push(Pane::Hotfix);
+    }
     if Pane::Transfers.shown(ui) {
         panes.push(Pane::Transfers);
     }
@@ -668,6 +672,9 @@ fn rows(ui: &Ui) -> Vec<Row> {
         None => row(feature, icon),
     };
     let mut rows = Vec::new();
+    if caps.hotfix {
+        rows.push(row(Feature::Hotfix, Some(&VOICE_FILTER_ICON)));
+    }
     if caps.transfers {
         rows.push(row(Feature::Transfers, Some(Pane::Transfers.icon())));
     }
@@ -1163,6 +1170,7 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::MeetingAudioSource => "lab-meeting-audio-source",
         Feature::MiddleMouseDictation => "lab-middle-mouse-dictation",
         Feature::Translation => "lab-translation",
+        Feature::Hotfix => "lab-hotfix",
         Feature::Transfers => "lab-transfers",
     }
 }

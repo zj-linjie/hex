@@ -14,6 +14,7 @@ impl Feature {
             Self::CompatibleRewrite => "Compatible text model",
             Self::SkipShortDeepseek => "Skip DeepSeek for short dictations",
             Self::Translation => "Translation",
+            Self::Hotfix => "Hotword corrections",
             Self::Transfers => "Transfers",
             Self::Playground => "Playground",
             Self::LiveText => "Live text",
@@ -121,6 +122,7 @@ impl Feature {
             Self::Translation => {
                 "Look up English words and phrases in Simplified Chinese, with phonetics and speech"
             }
+            Self::Hotfix => "Review vocabulary suggestions from retained dictation differences",
             Self::Transfers => "Receive queued text, images, and files from Hex Mobile on this Mac",
             Self::Playground => "Browse scenes and stories in a window",
             Self::LiveText => {

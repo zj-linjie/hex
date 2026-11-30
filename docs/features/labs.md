@@ -50,6 +50,7 @@ not on pull requests; the live page is unverified until a deploy.
 ```ts
 Feature             Pane  Toggle (settings.json, hex settings)   On: what it does
 ├── Meetings (beta) yes   meetings.enabled                       Meetings joins the sidebar: call detection, recording, transcripts
+├── Hotword corrections yes labs.hotfix              (macOS)   separately authorized analysis of History differences and shared Vocabulary review; see hotword-corrections.md
 ├── Transfers       yes labs.transfers                 (macOS)   queued Hex Mobile text, images and files; local inbox immediately after History; see transfers.md
 ├── Voice Assistant yes labs.voice_assistant          (macOS)   Xiaozhi official voice/reply audio and the existing MCP bridge; see voice-assistant.md
 ├── Translation     yes labs.translation              (macOS)   English→简体中文 lookup, phonetics, speech; pane + Control-Option-T window; see translation.md

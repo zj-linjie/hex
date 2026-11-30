@@ -66,6 +66,8 @@ pub(super) enum Pane {
     /// Recorded calls and their settings, or the opt-in (macOS beta).
     Meetings,
     History,
+    #[cfg(target_os = "macos")]
+    Hotfix,
     Transfers,
     /// Annotate (Scrawl's captures inside Hex): past annotations (or captures
     /// when Labs › Screenshots is on) and its settings, switched in the header.
@@ -119,6 +121,12 @@ impl Pane {
             // On from Labs (dev builds), or while its driver is installed.
             Pane::VoiceFilter => caps.fun && fun::running(ui),
             Pane::VoiceAssistant => caps.voice_assistant && ui.settings.labs.voice_assistant,
+            #[cfg(target_os = "macos")]
+            Pane::Hotfix => {
+                caps.hotfix
+                    && crate::labs::Feature::Hotfix
+                        .enabled_under(&ui.settings, crate::policy::Policy::current())
+            }
             Pane::Transfers => caps.transfers && crate::transfers::enabled(&ui.settings),
             Pane::Translation => {
                 caps.os == super::platform::Os::Macos && ui.settings.labs.translation
@@ -135,6 +143,8 @@ impl Pane {
             Pane::Output => tr("Output"),
             Pane::Modes => tr("Modes"),
             Pane::History => tr("History"),
+            #[cfg(target_os = "macos")]
+            Pane::Hotfix => tr("Hotword corrections"),
             Pane::Transfers => tr("Transfers"),
             Pane::Meetings => tr("Meetings"),
             #[cfg(hex_capture)]
@@ -154,6 +164,8 @@ impl Pane {
             Pane::Output => "nav-output",
             Pane::Modes => "nav-modes",
             Pane::History => "nav-history",
+            #[cfg(target_os = "macos")]
+            Pane::Hotfix => "nav-hotfix",
             Pane::Transfers => "nav-transfers",
             Pane::Meetings => "nav-meetings",
             #[cfg(hex_capture)]
@@ -173,6 +185,8 @@ impl Pane {
             Pane::Output => &OUTPUT_ICON,
             Pane::Modes => &MODES_ICON,
             Pane::History => &HISTORY_ICON,
+            #[cfg(target_os = "macos")]
+            Pane::Hotfix => &VOICE_FILTER_ICON,
             Pane::Transfers => &HISTORY_ICON,
             Pane::Meetings => &MEETINGS_ICON,
             #[cfg(hex_capture)]
@@ -242,6 +256,10 @@ pub(super) fn sidebar(ui: &Ui, p: Paint) -> El {
             p,
             pane,
             ui.pane == pane && !ui.labs_open,
+            #[cfg(target_os = "macos")]
+            (pane == Pane::Hotfix)
+                .then(|| ui.hotfix.view.pending.len())
+                .filter(|count| *count > 0),
             NAV_ROW_GAP / 2.0,
             NAV_ROW_GAP / 2.0,
         ));
@@ -253,6 +271,8 @@ pub(super) fn sidebar(ui: &Ui, p: Paint) -> El {
         p,
         Pane::WhatsNew,
         ui.pane == Pane::WhatsNew && !ui.labs_open,
+        #[cfg(target_os = "macos")]
+        None,
         NAV_ROW_GAP / 2.0,
         NAV_ROW_GAP / 2.0,
     ));
@@ -522,7 +542,14 @@ fn version_label() -> String {
 /// reaching halfway into the gaps around its item, so wherever the pointer
 /// is in the column, the nearest item shows its hover, and a press there
 /// selects it.
-fn nav_slot(p: Paint, pane: Pane, on: bool, above: f32, below: f32) -> El {
+fn nav_slot(
+    p: Paint,
+    pane: Pane,
+    on: bool,
+    #[cfg(target_os = "macos")] pending: Option<usize>,
+    above: f32,
+    below: f32,
+) -> El {
     col()
         .key(format!("{}-slot", pane.key()))
         // Assistive technology sees the item alone.
@@ -534,7 +561,13 @@ fn nav_slot(p: Paint, pane: Pane, on: bool, above: f32, below: f32) -> El {
             select_on_down(ui, d, tx, pane)
         })
         .on_press_tx(move |ui: &mut Ui, tx: &mut Tx| ui.select_pane(pane, tx))
-        .child(nav_item(p, pane, on))
+        .child(nav_item(
+            p,
+            pane,
+            on,
+            #[cfg(target_os = "macos")]
+            pending,
+        ))
 }
 
 /// Switch on pointer down, like a native sidebar; the press keeps keyboard
@@ -545,7 +578,12 @@ fn select_on_down(ui: &mut Ui, d: &mut rune::Drag, tx: &mut Tx, pane: Pane) {
     }
 }
 
-fn nav_item(p: Paint, pane: Pane, on: bool) -> El {
+fn nav_item(
+    p: Paint,
+    pane: Pane,
+    on: bool,
+    #[cfg(target_os = "macos")] pending: Option<usize>,
+) -> El {
     let c = &p.k.c;
     // A row of the navigation list, selected while its pane shows.
     let mut item = row()
@@ -585,8 +623,39 @@ fn nav_item(p: Paint, pane: Pane, on: bool) -> El {
                 .truncate()
                 .a11y_hidden(),
         );
+    #[cfg(target_os = "macos")]
+    if let Some(count) = pending {
+        let count = count.to_string();
+        item = item
+            .label(tr_fill("Hotword corrections · {} to review", &count))
+            .child(el().key("pending-spacer").grow(1.0))
+            .child(
+                text(count)
+                    .key("pending-count")
+                    .font(p.k.ty.small)
+                    .color(p.muted())
+                    .a11y_hidden(),
+            );
+    }
     if on {
         item = item.fill(c.layer_02);
     }
     lists::source_item(item, on)
+}
+
+/// Adopted settings may hide the pane on screen: the Hex Microphone turned off
+/// from `hex settings` hides Voice Filter, and Labs › Modes editor turned off
+/// while the editor shows hides Modes. The window leaves, Output standing in
+/// for the editor it replaced. Returns whether the pane moved.
+pub(super) fn leave_hidden_pane(ui: &mut Ui) -> bool {
+    if ui.pane.shown(ui) {
+        return false;
+    }
+    ui.pane = match ui.pane {
+        Pane::Modes => Pane::Output,
+        _ => Pane::General,
+    };
+    ui.close_modal();
+    ui.open = None;
+    true
 }

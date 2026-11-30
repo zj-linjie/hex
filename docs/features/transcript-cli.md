@@ -40,6 +40,10 @@ holds at most 10,000 entries and 16 MiB of raw + final text, without an archive.
 Already-evicted entries remain unavailable. UI search still returns at most 200;
 CLI limits apply after filtering and allow up to 10,000.
 
+[Hotword corrections](hotword-corrections.md) reads the same retained
+dictation store. Its optional model requests require consent in the
+macOS pane.
+
 Sources: [control/transcript_cli.rs](../../src/control/transcript_cli.rs),
 [history.rs](../../src/history.rs), [meeting/query.rs](../../src/meeting/query.rs),
 and early dispatch in [main.rs](../../src/main.rs).

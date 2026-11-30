@@ -46,6 +46,8 @@ mod durable;
 mod feedback;
 mod history;
 #[cfg(target_os = "macos")]
+mod hotfix;
+#[cfg(target_os = "macos")]
 mod keyboard;
 #[cfg_attr(target_os = "macos", path = "keyboard_input_sources/macos.rs")]
 #[cfg_attr(target_os = "windows", path = "keyboard_input_sources/windows.rs")]

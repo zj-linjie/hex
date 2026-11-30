@@ -37,6 +37,7 @@ pub(super) struct Capabilities {
     pub(super) meetings: bool,
     pub(super) voice_assistant: bool,
     pub(super) transfers: bool,
+    pub(super) hotfix: bool,
     /// Calendar meeting reminders: the Calendar card under Meetings
     /// (macOS, EventKit).
     pub(super) calendar: bool,
@@ -79,6 +80,7 @@ impl Capabilities {
         os: Os::Linux,
         voice_assistant: false,
         transfers: false,
+        hotfix: false,
         meetings: true,
         calendar: false,
         permissions: false,
@@ -100,6 +102,7 @@ impl Capabilities {
         os: Os::Macos,
         voice_assistant: true,
         transfers: true,
+        hotfix: true,
         meetings: true,
         calendar: true,
         permissions: true,
@@ -121,6 +124,7 @@ impl Capabilities {
         os: Os::Windows,
         voice_assistant: false,
         transfers: false,
+        hotfix: false,
         meetings: true,
         calendar: false,
         permissions: false,
@@ -914,6 +918,10 @@ impl Difference {
 #[cfg(test)]
 const DIFFERENCES: &[(&str, Difference)] = &[
     (
+        "hotfix",
+        Difference::Pending("Hotword analysis is scheduled by the macOS menu-bar runtime"),
+    ),
+    (
         "transfers",
         Difference::OsPattern("Hex Mobile uses the paired Mac iCloud Drive folder"),
     ),
@@ -978,12 +986,13 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 17] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 18] {
         let Self {
             os: _,
             meetings,
             voice_assistant,
             transfers,
+            hotfix,
             calendar,
             permissions,
             launch_at_login,
@@ -1003,6 +1012,7 @@ impl Capabilities {
             ("meetings", meetings),
             ("voice_assistant", voice_assistant),
             ("transfers", transfers),
+            ("hotfix", hotfix),
             ("calendar", calendar),
             ("permissions", permissions),
             ("launch_at_login", launch_at_login),
