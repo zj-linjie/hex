@@ -871,6 +871,8 @@ impl AppSettings {
         crate::labs::apply(&self.labs);
         screenshots::apply_screenshots(self);
         translation::apply_translation(self);
+        #[cfg(target_os = "macos")]
+        crate::hotfix::settings_applied(self);
         #[cfg(hex_capture)]
         {
             *CAPTURE_SETTINGS

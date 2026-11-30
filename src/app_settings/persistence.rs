@@ -300,6 +300,12 @@ impl AppSettings {
         if issue.is_some() {
             return Err(eyre!("Settings couldn't be read. Nothing was saved."));
         }
+        #[cfg(target_os = "macos")]
+        if self.vocabulary != candidate.vocabulary && self.vocabulary != current.vocabulary {
+            return Err(eyre!(
+                "The shared vocabulary changed. Reopen it before saving."
+            ));
+        }
         let mut merged = json(&current)?;
         merge(&mut merged, &json(self)?, &json(candidate)?);
         let mut merged: Self = serde_json::from_value(merged)?;
@@ -312,6 +318,47 @@ impl AppSettings {
         COMMITTED_REVISION.store(merged.source.revision, Ordering::Release);
         merged.apply_runtime();
         Ok(merged)
+    }
+
+    /// Apply a vocabulary operation to the latest saved list under the same
+    /// writer lock that protects settings and the Vocabulary sheet.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn edit_vocabulary<T>(
+        edit: impl FnOnce(&mut Vec<crate::dictation::vocabulary::VocabularyEntry>) -> T,
+    ) -> Result<(T, Vec<crate::dictation::vocabulary::VocabularyEntry>)> {
+        Self::edit_vocabulary_at(&path()?, edit)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn edit_vocabulary_at<T>(
+        path: &Path,
+        edit: impl FnOnce(&mut Vec<crate::dictation::vocabulary::VocabularyEntry>) -> T,
+    ) -> Result<(T, Vec<crate::dictation::vocabulary::VocabularyEntry>)> {
+        let policy = Policy::current();
+        let mut revision = WRITER.lock().unwrap_or_else(|error| error.into_inner());
+        let (mut settings, _, issue) = Self::read_managed_checked_from(path, policy)?;
+        if issue.is_some() {
+            return Err(eyre!("Settings couldn't be read. Nothing was saved."));
+        }
+        let before = settings.vocabulary.clone();
+        let output = edit(&mut settings.vocabulary);
+        if settings.vocabulary != before {
+            settings.write_locked(path, policy)?;
+            let (mut saved, _, issue) = Self::read_managed_checked_from(path, policy)?;
+            if issue.is_some() || saved.vocabulary != settings.vocabulary {
+                return Err(eyre!("The saved vocabulary could not be verified."));
+            }
+            stamp(&mut saved, path, true, &mut revision);
+            COMMITTED_REVISION.store(saved.source.revision, Ordering::Release);
+            saved.apply_runtime();
+            return Ok((output, saved.vocabulary));
+        }
+        Ok((output, before))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn settings_source_path(&self) -> Option<&Path> {
+        self.source.path.as_deref()
     }
 
     /// Runtime hosts check for external edits off the window thread. Failed

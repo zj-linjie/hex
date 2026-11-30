@@ -109,6 +109,7 @@ impl Fixture {
                     None,
                 ),
                 settings,
+                hotfix: None,
                 preparation,
                 automatic_preparation: None,
                 pending_swap: None,

@@ -94,10 +94,22 @@ pub(super) fn merged(
         ],
     };
 
+    let hotfix_column = match language {
+        Language::French => 0,
+        Language::Portuguese => 1,
+        Language::Russian => 2,
+        Language::Hungarian => 3,
+    };
+
     table
         .iter()
         .chain(sections.iter().flat_map(|section| section.iter()))
         .copied()
+        .chain(
+            super::hotfix::ADDITIONAL
+                .iter()
+                .map(|(key, values)| (*key, values[hotfix_column])),
+        )
         .collect()
 }
 

@@ -89,7 +89,7 @@ struct Message {
 }
 
 /// Only HTTPS or an explicitly local HTTP endpoint may receive transcripts.
-fn endpoint(base: &str) -> Result<String> {
+pub(crate) fn endpoint(base: &str) -> Result<String> {
     let mut url = url::Url::parse(base).map_err(|_| eyre!("Invalid model service URL"))?;
     let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     if !(url.scheme() == "https" || (url.scheme() == "http" && local))
@@ -174,6 +174,18 @@ pub(crate) fn generate(
     prompt: &str,
     deadline: Duration,
 ) -> Result<String> {
+    generate_checked(base, model, key, prompt, deadline, || true)
+}
+
+/// Recheck a caller's authority at dispatch, after preparing the request.
+pub(crate) fn generate_checked(
+    base: &str,
+    model: &str,
+    key: Option<&str>,
+    prompt: &str,
+    deadline: Duration,
+    authorized: impl FnOnce() -> bool,
+) -> Result<String> {
     if model.trim().is_empty() {
         return Err(eyre!("Choose a text model"));
     }
@@ -191,6 +203,9 @@ pub(crate) fn generate(
         == Some("api.deepseek.com")
     {
         body["thinking"] = serde_json::json!({"type":"disabled"});
+    }
+    if !authorized() {
+        return Err(eyre!("Model request authorization changed"));
     }
     let mut response = request.send(body.to_string().as_bytes()).map_err(|error| {
         eyre!(

@@ -222,6 +222,22 @@ const PATHS: &[(&str, &str)] = &[
         "Window/History/Select multiple dictations",
     ),
     ("history-empty", "Window/History/Empty"),
+    #[cfg(target_os = "macos")]
+    (
+        "hotfix-initial",
+        "Window/History/Hotword corrections initial",
+    ),
+    #[cfg(target_os = "macos")]
+    (
+        "hotfix-running",
+        "Window/History/Hotword corrections running",
+    ),
+    #[cfg(target_os = "macos")]
+    ("hotfix-review", "Window/History/Hotword corrections review"),
+    #[cfg(target_os = "macos")]
+    ("hotfix-empty", "Window/History/Hotword corrections empty"),
+    #[cfg(target_os = "macos")]
+    ("hotfix-failed", "Window/History/Hotword corrections failed"),
     #[cfg(all(target_os = "macos", hex_capture))]
     ("mac-history", "Window/History/History with captures"),
     #[cfg(all(target_os = "macos", hex_capture))]

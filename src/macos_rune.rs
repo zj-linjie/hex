@@ -110,6 +110,7 @@ type Wake = Arc<dyn Fn() + Send + Sync>;
 struct Shared {
     published: Mutex<Option<Arc<Published>>>,
     wakers: Mutex<Vec<Wake>>,
+    hotfix: Mutex<Arc<crate::hotfix::View>>,
     /// The listener's event log, which the runtime reads and the tour shares.
     event_path: PathBuf,
     /// When this run began, in the event log's wall-clock ms, captured before
@@ -138,6 +139,10 @@ impl RuntimeHandle {
     /// The listener's event log, which the tour reads for practice dictations.
     pub(crate) fn event_path(&self) -> &Path {
         self.shared.event_path()
+    }
+
+    pub(crate) fn hotfix(&self) -> Arc<crate::hotfix::View> {
+        lock(&self.shared.hotfix).clone()
     }
 
     pub(crate) fn history(&self) -> Option<crate::history::History> {

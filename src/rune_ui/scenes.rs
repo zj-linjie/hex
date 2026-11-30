@@ -8,6 +8,26 @@ use onboarding_kit::scenes::{FirstRun, first_run, mac_first_run};
 pub(super) type Scene = (&'static str, fn(&mut Ui));
 
 pub(super) const SCENES: &[Scene] = &[
+    #[cfg(target_os = "macos")]
+    ("hotfix-initial", |ui| {
+        hotfix::fixture(ui, crate::hotfix::Status::Idle)
+    }),
+    #[cfg(target_os = "macos")]
+    ("hotfix-running", |ui| {
+        hotfix::fixture(ui, crate::hotfix::Status::Running)
+    }),
+    #[cfg(target_os = "macos")]
+    ("hotfix-review", |ui| {
+        hotfix::fixture(ui, crate::hotfix::Status::Ready)
+    }),
+    #[cfg(target_os = "macos")]
+    ("hotfix-empty", |ui| {
+        hotfix::fixture(ui, crate::hotfix::Status::NoCandidates)
+    }),
+    #[cfg(target_os = "macos")]
+    ("hotfix-failed", |ui| {
+        hotfix::fixture(ui, crate::hotfix::Status::Network)
+    }),
     // The running service's real state, for headless snapshots and scripts
     // (`--snap`): waits for its first snapshot instead of drawing
     // "Connecting…" at virtual time zero.

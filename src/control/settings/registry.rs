@@ -827,6 +827,11 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: skip DeepSeek rewriting for dictations of at most 20 meaningful characters (macOS)",
     ),
     key(
+        "labs.hotfix",
+        Kind::Bool,
+        "Labs: review hotword corrections from History with separately authorized analysis (macOS)",
+    ),
+    key(
         "labs.translation",
         Kind::Bool,
         "Labs: English–Chinese lookup pane and window (macOS)",
