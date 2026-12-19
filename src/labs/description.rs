@@ -279,6 +279,7 @@ impl Feature {
             Self::MiddleMouseDictation => {
                 "Hold the middle mouse button for half a second to start a hands-free dictation and long-press again to finish; the dictation shortcut can finish it too, and a long press finishes a hands-free dictation the shortcut started. Clicks still reach the app, and Escape cancels a hands-free dictation and stays out of the app (macOS)"
             }
+            Self::PandaDive => "Use PandaDive with OpenCode Go in Voice Assistant",
             Self::VoiceAssistant => "Talk to your Xiaozhi assistant (macOS)",
             Self::CompatibleRewrite => "Rewrite dictation through a compatible text model (macOS)",
             Self::OpenCodeGo => {

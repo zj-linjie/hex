@@ -10,6 +10,7 @@ impl Feature {
         match self {
             Self::Meetings => "Meetings (beta)",
             Self::VoiceFilter => "Voice Filter",
+            Self::PandaDive => "PandaDive",
             Self::VoiceAssistant => "Voice Assistant",
             Self::OpenCodeGo => "OpenCode Go",
             Self::CompatibleRewrite => "Compatible text model",
@@ -117,6 +118,7 @@ impl Feature {
         match self {
             Self::Meetings => "Record calls and keep a written copy",
             Self::VoiceFilter => "A Hex Microphone other apps can pick, with live voice filters",
+            Self::PandaDive => "Use PandaDive with OpenCode Go in Voice Assistant",
             Self::VoiceAssistant => "Talk to your Xiaozhi assistant",
             Self::OpenCodeGo => "Flash Fast for rewrites, voice prompts and hotword analysis",
             Self::CompatibleRewrite => "Rewrite dictation through a configured text model",

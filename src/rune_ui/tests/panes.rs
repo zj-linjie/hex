@@ -2488,6 +2488,23 @@ fn hud_lab_and_activity_stay_out_of_the_window_sidebar() {
     assert!(rt.find("nav-activity").is_none());
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn pandadive_picker_only_offers_go_and_saves_independently() {
+    let mut rt = runtime("mac-pandadive", true, TALL_SIZE);
+    let old = rt.state.settings.meetings.opencode_model.clone();
+    rt.state.settings.voice_assistant.pandadive_model.clear();
+    tap(&mut rt, "model-value");
+    assert!(rt.find("model-picker-option-0").is_some());
+    assert!(rt.find("model-picker-option-1").is_none());
+    tap(&mut rt, "model-picker-option-0");
+    assert_eq!(
+        rt.state.settings.voice_assistant.pandadive_model,
+        "opencode-go/example"
+    );
+    assert_eq!(old, rt.state.settings.meetings.opencode_model);
+}
+
 #[test]
 fn assistant_fixture_has_accessible_controls_and_copyable_reply() {
     let mut rt = runtime("mac-assistant-reply", true, TALL_SIZE);

@@ -1,6 +1,11 @@
 use super::{Snapshot, Status, Turn, snapshot, update};
 mod codec;
+mod connection;
+use connection::open_session;
 mod heartbeat;
+mod pandadive;
+mod reader;
+
 use codec::{Decoder, Encoder};
 use heartbeat::{Liveness, service_upload, set_read_timeout};
 use serde::Deserialize;
@@ -29,6 +34,15 @@ static PLAYBACK_VERSION: AtomicU64 = AtomicU64::new(0);
 static PLAYER: Mutex<Option<Arc<rodio::Player>>> = Mutex::new(None);
 static TX: OnceLock<SyncSender<(u64, Command)>> = OnceLock::new();
 
+pub(super) fn configure_pandadive(model: Option<String>) {
+    let mut previous = pandadive::MODEL.lock().unwrap_or_else(|e| e.into_inner());
+    if *previous != model {
+        *previous = model;
+        if snapshot().enabled {
+            interrupt(Command::Reconnect);
+        }
+    }
+}
 enum SocketState {
     Idle,
     Active,
@@ -89,8 +103,18 @@ pub(super) fn import_identity(path: &Path) -> Result<(), String> {
         .take(32_769)
         .read_to_end(&mut bytes)
         .map_err(|_| "Could not read identity file".to_string())?;
-    parse_identity(&bytes)?;
-    let dest = identity_path()?;
+    let identity = parse_identity(&bytes)?;
+    let dest = if pandadive::model().is_some() {
+        if let Ok(bytes) = fs::read(identity_path()?)
+            && let Ok(existing) = parse_identity(&bytes)
+            && existing.device_id.eq_ignore_ascii_case(&identity.device_id)
+        {
+            return Err("Import a separate Xiaozhi reader identity".into());
+        }
+        reader::path()?
+    } else {
+        identity_path()?
+    };
     let dir = dest.parent().ok_or("Application Support is unavailable")?;
     fs::create_dir_all(dir).map_err(|_| "Could not create Application Support directory")?;
     let temp = dir.join(format!(
@@ -193,129 +217,7 @@ fn connect() -> Result<(Socket, String, u32), String> {
     connect_identity(&bytes)
 }
 fn connect_identity(bytes: &[u8]) -> Result<(Socket, String, u32), String> {
-    let id = parse_identity(bytes)?;
-    let mut req = id
-        .websocket
-        .url
-        .as_str()
-        .into_client_request()
-        .map_err(|_| "Invalid assistant server address")?;
-    for (k, v) in [
-        ("Authorization", format!("Bearer {}", id.websocket.token)),
-        ("Protocol-Version", "1".to_string()),
-        ("Device-Id", id.device_id),
-        ("Client-Id", id.client_id),
-    ] {
-        req.headers_mut().insert(
-            tungstenite::http::header::HeaderName::from_bytes(k.as_bytes())
-                .map_err(|_| "Invalid identity")?,
-            v.parse().map_err(|_| "Invalid identity")?,
-        );
-    }
-    let config = tungstenite::protocol::WebSocketConfig::default()
-        .max_message_size(Some(64 * 1024))
-        .max_frame_size(Some(64 * 1024));
-    // Resolve on a separately bounded thread; at most one stuck system resolver
-    // can exist, even if the operating system's resolver never returns.
-    let url = url::Url::parse(&id.websocket.url).map_err(|_| "Invalid assistant server address")?;
-    let host = url
-        .host_str()
-        .ok_or("Invalid assistant server address")?
-        .to_string();
-    let port = url
-        .port_or_known_default()
-        .ok_or("Invalid assistant server address")?;
-    if DNS_BUSY.swap(true, Ordering::SeqCst) {
-        return Err("Assistant name lookup is still pending".into());
-    }
-    let (dns_tx, dns_rx) = mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let addresses = (host.as_str(), port)
-            .to_socket_addrs()
-            .map(|iter| iter.take(16).collect::<Vec<_>>());
-        DNS_BUSY.store(false, Ordering::SeqCst);
-        let _ = dns_tx.try_send(addresses);
-    });
-    let addresses = dns_rx
-        .recv_timeout(Duration::from_secs(5))
-        .map_err(|_| "Assistant name lookup timed out")?
-        .map_err(|_| "Could not resolve assistant server")?;
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let mut tcp = None;
-    for addr in addresses {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        if let Ok(stream) = TcpStream::connect_timeout(&addr, remaining) {
-            tcp = Some(stream);
-            break;
-        }
-    }
-    let tcp = tcp.ok_or("Could not connect to assistant server")?;
-    tcp.set_read_timeout(Some(Duration::from_secs(15)))
-        .map_err(|_| "Could not configure connection")?;
-    tcp.set_write_timeout(Some(Duration::from_secs(15)))
-        .map_err(|_| "Could not configure connection")?;
-    // A peer can drip handshake bytes indefinitely despite per-read timeouts.
-    // The watchdog closes this socket after the total handshake deadline.
-    let watchdog_socket = tcp
-        .try_clone()
-        .map_err(|_| "Could not configure connection")?;
-    let (done_tx, done_rx) = mpsc::sync_channel::<()>(1);
-    std::thread::spawn(move || {
-        if done_rx.recv_timeout(Duration::from_secs(10)).is_err() {
-            let _ = watchdog_socket.shutdown(Shutdown::Both);
-        }
-    });
-    let handshake = tungstenite::client_tls_with_config(req, tcp, Some(config), None);
-    let _ = done_tx.try_send(());
-    let (mut ws, _) = handshake.map_err(|_| "Could not connect to assistant server")?;
-    let tcp = match ws.get_mut() {
-        MaybeTlsStream::Plain(s) => s,
-        MaybeTlsStream::NativeTls(s) => s.get_mut(),
-        _ => return Err("Unsupported connection".into()),
-    };
-    tcp.set_read_timeout(Some(Duration::from_millis(100)))
-        .map_err(|_| "Could not configure connection")?;
-    tcp.set_write_timeout(Some(Duration::from_secs(5)))
-        .map_err(|_| "Could not configure connection")?;
-    send_json(
-        &mut ws,
-        json!({"type":"hello","version":1,"transport":"websocket","audio_params":{"format":"opus","sample_rate":16000,"channels":1,"frame_duration":60}}),
-    )?;
-    let deadline = Instant::now() + Duration::from_secs(15);
-    loop {
-        if Instant::now() > deadline {
-            return Err("Assistant hello timed out".into());
-        }
-        match ws.read() {
-            Ok(Message::Text(t)) => {
-                let v: Value = serde_json::from_str(&t).map_err(|_| "Invalid assistant hello")?;
-                if v["type"] == "hello" {
-                    let rate = v["audio_params"]["sample_rate"].as_u64().unwrap_or(24000) as u32;
-                    let channels = v["audio_params"]["channels"].as_u64().unwrap_or(1);
-                    let format = v["audio_params"]["format"].as_str().unwrap_or("opus");
-                    let sid = v["session_id"].as_str().unwrap_or("");
-                    if ![8000, 12000, 16000, 24000, 48000].contains(&rate)
-                        || channels != 1
-                        || format != "opus"
-                        || sid.is_empty()
-                        || sid.len() > 1024
-                    {
-                        return Err("Unsupported assistant audio format".into());
-                    }
-                    return Ok((ws, sid.to_string(), rate));
-                }
-            }
-            Err(tungstenite::Error::Io(e))
-                if matches!(
-                    e.kind(),
-                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-                ) => {}
-            _ => return Err("Assistant connection closed during hello".into()),
-        }
-    }
+    open_session(bytes, false)
 }
 fn send_json(ws: &mut Socket, v: Value) -> Result<(), String> {
     ws.send(Message::Text(v.to_string().into()))
@@ -385,6 +287,7 @@ fn apply_event(s: &mut Snapshot, v: &Value, current: bool) -> Event {
     }
 }
 fn worker(rx: mpsc::Receiver<(u64, Command)>) {
+    let mut reader = None;
     let mut enabled = false;
     let mut connection: Option<(Socket, String, Decoder)> = None;
     let mut active = SocketState::Idle;
@@ -406,6 +309,7 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
             speaker = None;
             active = SocketState::Idle;
             deadline = None;
+            reader = None;
             enabled = false;
         }
         let version = PLAYBACK_VERSION.load(Ordering::SeqCst);
@@ -426,8 +330,12 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                 match command {
                     Command::Enable(_on) => {
                         generation = command_generation;
+                        reader = None;
                         enabled = desired;
-                        if !enabled {
+                        if !enabled || pandadive::model().is_some() {
+                            if enabled {
+                                update(|s| s.status = Status::Ready);
+                            }
                             if let Some((ws, sid, _)) = &mut connection {
                                 best_effort_abort(ws, sid);
                             }
@@ -459,23 +367,31 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                         accept_audio = false;
                         active = SocketState::Idle;
                         deadline = None;
+                        reader = None;
+                        let panda = pandadive::model().is_some();
+                        if panda {
+                            connection = None;
+                        }
                         match command {
                             Command::Cancel => update(|s| {
                                 if s.enabled {
                                     s.status = Status::Cancelled
                                 }
                             }),
+                            Command::Reconnect if enabled && panda => {
+                                update(|s| s.status = Status::Ready)
+                            }
                             Command::Reconnect if enabled => {
                                 connection = None;
                                 establish(&mut connection, generation);
                                 liveness = Liveness::new();
                             }
                             Command::Begin if enabled => {
-                                if connection.is_none() {
+                                if !panda && connection.is_none() {
                                     establish(&mut connection, generation);
                                     liveness = Liveness::new();
                                 }
-                                if connection.is_some() {
+                                if panda || connection.is_some() {
                                     update(|s| {
                                         if s.turn_id != Some(generation) {
                                             s.status = Status::Listening;
@@ -487,7 +403,12 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                         }
                     }
                     Command::Submit(samples) if enabled => {
-                        if connection.is_none() {
+                        generation = command_generation;
+                        let model = pandadive::model();
+                        if generation != GENERATION.load(Ordering::SeqCst) {
+                            continue;
+                        }
+                        if model.is_none() && connection.is_none() {
                             update(|s| {
                                 s.status = Status::Error(
                                     "Assistant is not connected; reconnect and try again".into(),
@@ -495,7 +416,7 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                             });
                             continue;
                         }
-                        let (ws, sid, _) = connection.as_mut().expect("checked");
+
                         update(|s| {
                             if s.turns.len() >= 20 {
                                 s.turns.remove(0);
@@ -503,6 +424,55 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                             s.turns.push(Turn::default());
                             s.status = Status::Waiting;
                         });
+                        let samples = if let Some(model) = model {
+                            let reply = match pandadive::task(&model, samples, generation) {
+                                Ok(reply) => reply,
+                                Err(error) => {
+                                    update(|s| {
+                                        if generation == GENERATION.load(Ordering::SeqCst) {
+                                            s.status = Status::Error(error)
+                                        }
+                                    });
+                                    continue;
+                                }
+                            };
+                            if !PLAYBACK.load(Ordering::SeqCst) {
+                                update(|s| {
+                                    if generation == GENERATION.load(Ordering::SeqCst) {
+                                        s.status = Status::Ready
+                                    }
+                                });
+                                continue;
+                            }
+                            match reader::prepare(&reply) {
+                                Ok((session, trigger)) => {
+                                    if generation != GENERATION.load(Ordering::SeqCst) {
+                                        continue;
+                                    }
+                                    if !PLAYBACK.load(Ordering::SeqCst) {
+                                        update(|s| s.status = Status::Ready);
+                                        continue;
+                                    }
+                                    reader = Some(reader::Reader::new(reply));
+                                    connection = Some(session);
+                                    liveness = Liveness::new();
+                                    trigger
+                                }
+                                Err(error) => {
+                                    update(|s| {
+                                        if generation == GENERATION.load(Ordering::SeqCst) {
+                                            s.audio_error = Some(error);
+                                            s.status = Status::Ready;
+                                        }
+                                    });
+                                    continue;
+                                }
+                            }
+                        } else {
+                            reader = None;
+                            samples
+                        };
+                        let (ws, sid, _) = connection.as_mut().expect("checked");
                         active = SocketState::Active;
                         output_failed = false;
                         pending.clear();
@@ -539,10 +509,22 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
             accept_audio = false;
             active = SocketState::Idle;
             deadline = None;
+            reader = None;
             generation = GENERATION.load(Ordering::SeqCst);
             continue;
         }
-        if let Some((ws, _, decoder)) = connection.as_mut() {
+        if reader.is_some() && !PLAYBACK.load(Ordering::SeqCst) {
+            reader = None;
+            connection = None;
+            active = SocketState::Idle;
+            deadline = None;
+            update(|s| {
+                if s.enabled {
+                    s.status = Status::Ready
+                }
+            });
+        }
+        if let Some((ws, sid, decoder)) = connection.as_mut() {
             if let Err(error) = liveness.tick(ws) {
                 connection = None;
                 active = SocketState::Idle;
@@ -558,6 +540,28 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
             match incoming {
                 Ok(Message::Text(text)) if matches!(active, SocketState::Active) => {
                     if let Ok(v) = serde_json::from_str::<Value>(&text) {
+                        if let Some(read) = reader.as_mut() {
+                            if generation != GENERATION.load(Ordering::SeqCst)
+                                || !PLAYBACK.load(Ordering::SeqCst)
+                            {
+                                continue;
+                            }
+                            match read.event(ws, sid, &v) {
+                                Ok(true) => continue,
+                                Ok(false) => (),
+                                Err(error) => {
+                                    reader = None;
+                                    connection = None;
+                                    active = SocketState::Idle;
+                                    deadline = None;
+                                    update(|s| {
+                                        s.audio_error = Some(error);
+                                        s.status = Status::Ready;
+                                    });
+                                    continue;
+                                }
+                            }
+                        }
                         let mut event = Event::None;
                         update(|s| {
                             event =
@@ -566,6 +570,9 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                         match event {
                             Event::Start => accept_audio = true,
                             Event::Stop => {
+                                if reader.take().is_some() {
+                                    connection = None;
+                                }
                                 accept_audio = false;
                                 active = SocketState::Idle;
                                 deadline = None;
@@ -579,7 +586,10 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                     }
                 }
                 Ok(Message::Binary(packet))
-                    if accept_audio && PLAYBACK.load(Ordering::SeqCst) && !output_failed =>
+                    if accept_audio
+                        && reader.as_ref().is_none_or(|r| r.served())
+                        && PLAYBACK.load(Ordering::SeqCst)
+                        && !output_failed =>
                 {
                     match decoder.decode(&packet) {
                         Ok(samples) => {

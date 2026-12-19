@@ -109,6 +109,7 @@ pub struct LabsSettings {
     pub hotfix: bool,
     /// The voice assistant's opt-in switch (`Feature::VoiceAssistant`).
     pub voice_assistant: bool,
+    pub pandadive: bool,
     pub compatible_rewrite: bool,
     pub opencode_go: bool,
     pub skip_short_deepseek: bool,
@@ -538,6 +539,7 @@ impl Default for LabsSettings {
             transfers: false,
             hotfix: false,
             voice_assistant: false,
+            pandadive: false,
             compatible_rewrite: false,
             opencode_go: false,
             skip_short_deepseek: false,

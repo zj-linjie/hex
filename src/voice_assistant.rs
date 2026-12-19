@@ -56,6 +56,10 @@ pub fn snapshot() -> Snapshot {
 #[cfg(target_os = "macos")]
 mod runtime;
 
+#[cfg(target_os = "macos")]
+pub(crate) fn configure_pandadive(model: Option<String>) {
+    runtime::configure_pandadive(model)
+}
 pub fn set_enabled(enabled: bool) {
     let mut changed = false;
     update(|s| {

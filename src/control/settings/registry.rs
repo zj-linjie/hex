@@ -812,6 +812,16 @@ pub(super) const KEYS: &[Key] = &[
          Resume; a restart starts unpaused (macOS)",
     ),
     key(
+        "labs.pandadive",
+        Kind::Bool,
+        "Labs: PandaDive for Voice Assistant (macOS)",
+    ),
+    key(
+        "voice_assistant.pandadive_model",
+        Kind::Text,
+        "PandaDive OpenCode Go model key",
+    ),
+    key(
         "labs.voice_assistant",
         Kind::Bool,
         "Labs: Xiaozhi voice assistant (macOS)",
@@ -1197,6 +1207,7 @@ pub(super) const RETIRED: &[(&str, &str)] = &[
 /// window. The first matching prefix decides.
 pub(super) const NEEDS: &[(&str, &str)] = &[
     ("voice_assistant.", "voice_assistant"),
+    ("labs.pandadive", "voice_assistant"),
     ("labs.voice_assistant", "voice_assistant"),
     ("labs.transfers", "transfers"),
     ("meetings.calendar.", "calendar"),

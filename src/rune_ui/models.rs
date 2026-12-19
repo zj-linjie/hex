@@ -35,6 +35,7 @@ pub(super) enum Target {
     /// thinking variant, and its default entry clears it, so OpenCode's own
     /// default model writes them.
     MeetingSummary,
+    PandaDive,
 }
 
 /// The meeting summary picker's default entry, and the field while it is
@@ -126,6 +127,19 @@ impl Models {
             ModelCatalogState::Loaded(catalog) => Some(catalog),
             _ => None,
         }
+    }
+
+    pub(super) fn fixture_pandadive() -> Self {
+        let mut models = Self::fixture();
+        if let ModelCatalogState::Loaded(catalog) = &mut models.state {
+            catalog.models.push(ModelChoice {
+                key: "opencode-go/example".into(),
+                name: "Example".into(),
+                provider: "opencode-go".into(),
+                variants: vec![],
+            });
+        }
+        models
     }
 
     pub(super) fn fixture() -> Self {
@@ -223,6 +237,10 @@ fn selected(settings: &AppSettings, target: Target) -> (Option<&str>, Option<&st
             let processing = &mode.post_processing;
             (processing.model.as_deref(), processing.variant.as_deref())
         }
+        Target::PandaDive => (
+            Some(settings.voice_assistant.pandadive_model.as_str()).filter(|s| !s.is_empty()),
+            None,
+        ),
         Target::MeetingSummary => (
             settings
                 .meetings
@@ -249,6 +267,7 @@ fn set_model(
             processing.model = model;
             processing.variant = variant;
         }
+        Target::PandaDive => settings.voice_assistant.pandadive_model = model.unwrap_or_default(),
         Target::MeetingSummary => settings.meetings.opencode_model = model,
     }
 }
@@ -309,7 +328,7 @@ pub(super) fn rows(ui: &Ui, p: Paint, target: Target, layer: &mut Vec<El>) -> Ve
     let meeting = target == Target::MeetingSummary;
     // An unset meeting summary uses OpenCode's own default model, so the field
     // names that instead of a mode's automatic or default presentation.
-    let presentation = if meeting && model.is_none() {
+    let presentation = if (meeting || target == Target::PandaDive) && model.is_none() {
         None
     } else {
         model_presentation(&ui.models.state, model)
@@ -382,7 +401,7 @@ pub(super) fn rows(ui: &Ui, p: Paint, target: Target, layer: &mut Vec<El>) -> Ve
         .label(field_label);
     let picker = model_picker(ui, p, target, field, layer);
     // The meeting picker reads the catalog again each time it opens instead.
-    let refresh = (!meeting && ui.models.available()).then(|| {
+    let refresh = (!meeting && (target == Target::PandaDive || ui.models.available())).then(|| {
         button(
             p,
             "refresh-models",
@@ -397,6 +416,30 @@ pub(super) fn rows(ui: &Ui, p: Paint, target: Target, layer: &mut Vec<El>) -> Ve
         .center_y()
         .child(picker)
         .children(refresh);
+    if target == Target::PandaDive {
+        let description = ui
+            .models
+            .catalog()
+            .map(|catalog| {
+                tr_fill(
+                    "{} available models",
+                    &catalog
+                        .models
+                        .iter()
+                        .filter(|m| m.provider == "opencode-go")
+                        .count()
+                        .to_string(),
+                )
+            })
+            .unwrap_or_else(|| status(&ui.models));
+        return vec![setting_row(
+            p,
+            "pandadive-model",
+            tr("OpenCode Go"),
+            Some(&description),
+            control,
+        )];
+    }
     if meeting {
         let about = super::platform_settings::summary_model_problem(model.unwrap_or_default());
         return vec![setting_row(
@@ -478,13 +521,18 @@ fn model_picker(ui: &Ui, p: Paint, target: Target, field: El, layer: &mut Vec<El
         if target == Target::MeetingSummary {
             keys.push(None);
             options.push(ComboboxOption::new("0", tr(SUMMARY_AUTOMATIC)));
-        } else if let Some(name) = &catalog.default_name {
+        } else if target != Target::PandaDive
+            && let Some(name) = &catalog.default_name
+        {
             keys.push(None);
             let mut option = ComboboxOption::new("0", default_entry_label(catalog));
             option.detail = name.clone();
             options.push(option);
         }
         for choice in &catalog.models {
+            if target == Target::PandaDive && choice.provider != "opencode-go" {
+                continue;
+            }
             let mut option = ComboboxOption::new(keys.len().to_string(), choice.name.clone());
             option.detail = provider_label(&choice.provider);
             options.push(option);

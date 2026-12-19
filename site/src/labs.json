@@ -1015,6 +1015,17 @@
       "title": "Confirm long cancels"
     },
     {
+      "added": "2026-12-19",
+      "group": "dictation",
+      "groupTitle": "Dictation",
+      "id": "pandadive",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Use PandaDive with OpenCode Go in Voice Assistant",
+      "title": "PandaDive"
+    },
+    {
       "added": "2026-11-03",
       "group": "dictation",
       "groupTitle": "Dictation",

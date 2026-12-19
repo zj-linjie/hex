@@ -32,7 +32,9 @@ Agents can [read retained transcripts](transcript-cli.md) and
 [control the running app](control-cli.md) with the release CLI.
 [Voice assistant](voice-assistant.md) is the personal fork's macOS Labs
 opt-in: right Option talks to Xiaozhi and its existing MCP bridge; local
-dictation stays on its own shortcut.
+dictation stays on its own shortcut. The separate PandaDive lab switches
+the assistant to local transcription, a selected OpenCode Go model in a
+PandaDive companion, and optional Xiaozhi readback of the answer.
 [Translation](translation.md) is the personal fork's macOS Labs opt-in
 (Output, off by default): English → Simplified Chinese lookup with dictionary
 phonetics, local speech, a pane, and Control-Option-T for an independent

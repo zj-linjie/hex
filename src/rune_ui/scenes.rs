@@ -910,6 +910,21 @@ pub(super) const SCENES: &[Scene] = &[
             turns: vec![],
         });
     }),
+    ("mac-pandadive", |ui| {
+        *ui = mac_fixture();
+        ui.settings.labs.voice_assistant = true;
+        ui.settings.labs.pandadive = true;
+        ui.settings.dictation_hotkey.modifiers.option =
+            Some(crate::app_settings::ModifierSide::Left);
+        ui.models = super::models::Models::fixture_pandadive();
+        ui.settings.voice_assistant.pandadive_model = "opencode-go/example".into();
+        ui.pane = Pane::VoiceAssistant;
+        ui.assistant.fixture = Some(crate::voice_assistant::Snapshot {
+            enabled: true,
+            status: crate::voice_assistant::Status::Ready,
+            ..Default::default()
+        });
+    }),
     ("mac-assistant-reply", |ui| {
         *ui = mac_fixture();
         ui.settings.labs.voice_assistant = true;
@@ -1022,6 +1037,10 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-labs-category", |ui| {
         labs_with_some_on(ui);
         ui.lab_store.group = Some(crate::labs::Group::Shortcuts);
+    }),
+    ("mac-labs-pandadive", |ui| {
+        labs_with_some_on(ui);
+        ui.lab_store.search = rune::TextEdit::new("PandaDive".to_string());
     }),
     ("mac-labs-go", |ui| {
         labs_with_some_on(ui);

@@ -1,0 +1,105 @@
+diff --git a/native/AppleTools.swift b/native/AppleTools.swift
+index c2e9903..018829b 100644
+--- a/native/AppleTools.swift
++++ b/native/AppleTools.swift
+@@ -187,7 +187,7 @@ final class AppleToolbox {
+             try Task.checkCancellation()
+             guard let spec else { throw AppleToolError("Unknown tool: \(name)") }
+             let values = try spec.validate(args)
+-            if spec.confirm {
++            if spec.confirm || (CommandLine.arguments.dropFirst().first == "--hex-task" && !["system_info", "open_app"].contains(name)) {
+                 event.status = .needsConfirmation
+                 if name == "calendar_create_event" { event.card = await calendarPreview(values) }
+                 onEvent(event)
+@@ -507,6 +507,22 @@ private final class NativeServices {
+
+     private func openApp(_ name: String) async throws -> ToolOutput {
+         let workspace = NSWorkspace.shared
++        if CommandLine.arguments.dropFirst().first == "--hex-task" {
++            let matches = InstalledApps.matches(name)
++            guard let app = matches.first else {
++                throw AppleToolError("没有找到「\(name)」，请确认应用已安装或换用完整名称。")
++            }
++            guard matches.count == 1 else {
++                throw AppleToolError("找到多个名为「\(name)」的应用，请指定应用的标识符。")
++            }
++            try Task.checkCancellation()
++            do {
++                _ = try await workspace.openApplication(at: app, configuration: .init())
++            } catch {
++                throw AppleToolError("系统未能打开「\(name)」，错误码 \((error as NSError).code)。")
++            }
++            return .message("已打开「\(name)」。")
++        }
+         let running = workspace.runningApplications.first { $0.localizedName?.caseInsensitiveCompare(name) == .orderedSame }
+         let roots = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
+                      "/System/Library/CoreServices", NSHomeDirectory() + "/Applications"]
+diff --git a/native/AssistantSession.swift b/native/AssistantSession.swift
+index d4e4fad..501584b 100644
+--- a/native/AssistantSession.swift
++++ b/native/AssistantSession.swift
+@@ -98,7 +98,7 @@ final class AssistantSession {
+             guard let self else { throw CancellationError() }
+             return try await vision(goal)
+         }, confirm: { [weak self] event in await self?.confirm(event) ?? false })
+-        let listener = MCPServer(toolbox: toolbox, systemTools: tools) { [weak self] event in
++        let record: @MainActor (ToolCallEvent) -> Void = { [weak self] event in
+             guard let self, active, let panel else { return }
+             if let i = panel.events.firstIndex(where: { $0.id == event.id }) {
+                 panel.events[i] = event
+@@ -106,6 +106,10 @@ final class AssistantSession {
+                 panel.events.append(event)
+             }
+         }
++        if CommandLine.arguments.dropFirst().first == "--hex-task" {
++            return try await hexAnswer(request, toolbox: toolbox, record: record)
++        }
++        let listener = MCPServer(toolbox: toolbox, systemTools: tools, onEvent: record)
+         server = listener
+         let attachment = try Self.attach(listener)
+         // A failed or cancelled reply is marked so the model doesn't take it as an answer it gave.
+diff --git a/native/PandaDive.swift b/native/PandaDive.swift
+index 8952866..5ee61db 100644
+--- a/native/PandaDive.swift
++++ b/native/PandaDive.swift
+@@ -97,7 +97,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+             }
+             session.showSettings = snapshotHarness || snapshotLocal || args.contains("--snapshot-settings")
+         } else {
+-            session = Session()
++            if args.dropFirst().first == "--hex-task" {
++                let defaults = UserDefaults(suiteName: checkSuite)!
++                session = Session(defaults: defaults, harnessDiscovery: HarnessDiscovery(searchDirectories: []), conversation: ConversationStore(directory:
++                    FileManager.default.temporaryDirectory.appendingPathComponent(checkSuite)))
++            } else {
++                session = Session()
++            }
+         }
+         NSApp.setActivationPolicy(.accessory)
+         panel = FloatingPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+@@ -141,6 +147,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+             self.session.close()
+             return nil
+         }
++        if args.dropFirst().first == "--hex-task" {
++            let credits = NSMenu(title: "PandaDive")
++            credits.addItem(withTitle: "PandaDive by AICodeKing", action: #selector(hexCredits), keyEquivalent: "").target = self
++            menu.insertItem(withTitle: "PandaDive", action: nil, keyEquivalent: "", at: 0).submenu = credits
++            Task { await runHexTask() }
++            return
++        }
+         if !checking || args.contains("--self-test") || args.contains("--check-agent") { bindShortcut(register: !args.contains("--check-agent")) }
+         if !checking {
+             let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+diff --git a/native/Panel.swift b/native/Panel.swift
+index af8aeed..66cfa97 100644
+--- a/native/Panel.swift
++++ b/native/Panel.swift
+@@ -142,6 +142,7 @@ final class Session: ObservableObject {
+
+     /// Saves a finished turn. Chips are the tool calls shown with the answer.
+     private func record(_ answer: String, _ status: ConversationTurn.Status) {
++        if CommandLine.arguments.dropFirst().first == "--hex-task" { return }
+         let tools = events.map { $0.chipLabel + ($0.status == .succeeded ? " ✓" : $0.status == .failed ? " ✕" : "") }
+         do {
+             try conversation.append(mode: settings.mode.rawValue, user: submittedRequest, assistant: answer,

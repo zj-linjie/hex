@@ -10,12 +10,18 @@ use rune::{El, col, row, text};
 #[derive(Default)]
 pub(super) struct AssistantPane {
     chooser: Option<Pending>,
+    importing_reader: bool,
     pub(super) fixture: Option<voice_assistant::Snapshot>,
 }
 
 pub(super) fn poll(ui: &mut Ui) -> bool {
     if let Some(choice) = ui.assistant.chooser.as_ref().and_then(Pending::poll) {
         ui.assistant.chooser = None;
+        if ui.assistant.importing_reader != ui.settings.pandadive_enabled()
+            || !ui.settings.labs.voice_assistant
+        {
+            return true;
+        }
         match choice {
             Ok(Some(path)) => {
                 if let Err(error) = voice_assistant::import_identity(&path) {
@@ -34,10 +40,16 @@ fn choose_identity(ui: &mut Ui) {
     if !ui.live() || ui.assistant.chooser.is_some() {
         return;
     }
+    ui.assistant.importing_reader = ui.settings.pandadive_enabled();
     let waker = ui.modes.waker.clone();
     ui.assistant.chooser = Some(crate::desktop::file_dialog::open(
         Dialog {
-            title: tr("Import assistant identity").into(),
+            title: if ui.assistant.importing_reader {
+                tr("Import reader identity")
+            } else {
+                tr("Import assistant identity")
+            }
+            .into(),
             target: Target::File(vec![Filter {
                 label: tr("JSON files").into(),
                 extensions: &["json"],
@@ -70,7 +82,7 @@ fn capture_status(ui: &Ui) -> &'static str {
     ""
 }
 
-pub(super) fn pane(ui: &Ui, p: Paint) -> El {
+pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let snap = ui.assistant.fixture.clone().unwrap_or_else(|| {
         if ui.live() {
             voice_assistant::snapshot()
@@ -83,10 +95,12 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
             }
         }
     });
+    let panda = ui.settings.pandadive_enabled();
     let status = match &snap.status {
         Status::Disabled => tr("Disabled").to_string(),
         Status::NeedsIdentity => tr("Import your existing assistant identity").to_string(),
         Status::Connecting => tr("Connecting").to_string(),
+        Status::Ready if panda => tr("Ready").to_string(),
         Status::Ready => tr("Connected").to_string(),
         Status::Listening => tr("Recording").to_string(),
         Status::Waiting => tr("Waiting for a reply").to_string(),
@@ -114,6 +128,13 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
         super::ShortcutTarget::Assistant,
         None,
     ));
+    if panda {
+        settings.extend(
+            super::models::rows(ui, p, super::models::Target::PandaDive, layer)
+                .into_iter()
+                .map(CardRow::from),
+        );
+    }
     settings.push(
         toggle_row(
             p,
@@ -135,28 +156,34 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> El {
         .child(button(
             p,
             "assistant-import",
-            tr("Import identity"),
+            if panda {
+                tr("Import reader identity")
+            } else {
+                tr("Import identity")
+            },
             ButtonKind::Secondary,
             |ui, _| choose_identity(ui),
         ))
-        .child(button(
-            p,
-            "assistant-reconnect",
-            tr("Reconnect"),
-            ButtonKind::Secondary,
-            |ui, _| ui.ask(PlatformRequest::Assistant(AssistantRequest::Reconnect)),
-        ));
+        .children((!panda).then(|| {
+            button(
+                p,
+                "assistant-reconnect",
+                tr("Reconnect"),
+                ButtonKind::Secondary,
+                |ui, _| ui.ask(PlatformRequest::Assistant(AssistantRequest::Reconnect)),
+            )
+        }));
     let shortcut_conflict = ui.settings.hotkey_in_use(
         crate::app_settings::HotkeySlot::Assistant,
         &ui.settings.voice_assistant.hotkey,
     );
     let mut content = controls::page("assistant-content")
-        .child(section(p, "assistant-settings", tr("Voice Assistant"), settings))
+        .child(section(p, "assistant-settings", if panda {tr("PandaDive")} else {tr("Voice Assistant")}, settings))
         .child(controls::note("assistant-status", &status, p.muted()))
         .children(snap.audio_error.as_ref().map(|error| controls::note("assistant-audio-error", error, p.warning())))
         .children(shortcut_conflict.then(|| controls::note("assistant-shortcut-conflict", tr("Assistant shortcut is already in use; choose another shortcut."), p.muted())))
         .child(controls)
-        .child(controls::note("assistant-privacy", tr("Your voice is sent to Xiaozhi. Tools use the MCP bridge configured in Xiaozhi; bridge status is unverified. Cancelling requests an abort but cannot undo a tool action already sent."), p.muted()));
+        .child(controls::note("assistant-privacy", if panda {tr("OpenCode Go receives tasks and may receive screenshots. Playback sends replies to Xiaozhi. Use a separate reader without cloud tools.")} else {tr("Your voice is sent to Xiaozhi. Tools use the MCP bridge configured in Xiaozhi; bridge status is unverified. Cancelling requests an abort but cannot undo a tool action already sent.")}, p.muted()));
     if ui.platform.caps.voice_assistant {
         content = content.child(
             row()

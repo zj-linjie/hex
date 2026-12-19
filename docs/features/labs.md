@@ -53,6 +53,7 @@ Feature             Pane  Toggle (settings.json, hex settings)   On: what it doe
 ├── OpenCode Go         no  labs.opencode_go         (macOS)   use DeepSeek V4.1 Flash Fast for compatible rewrites, spoken instructions and authorized hotword analysis
 ├── Hotword corrections yes labs.hotfix              (macOS)   separately authorized analysis of History differences and shared Vocabulary review; see hotword-corrections.md
 ├── Transfers       yes labs.transfers                 (macOS)   queued Hex Mobile text, images and files; local inbox immediately after History; see transfers.md
+├── PandaDive      no  labs.pandadive                (macOS)   requires Voice Assistant, companion, and an OpenCode Go selection. See voice-assistant.md
 ├── Voice Assistant yes labs.voice_assistant          (macOS)   Xiaozhi official voice/reply audio and the existing MCP bridge; see voice-assistant.md
 ├── Translation     yes labs.translation              (macOS)   English→简体中文 lookup, phonetics, speech; pane + Control-Option-T window; see translation.md
 ├── Voice Filter (Dev) yes experimental.hex_microphone (macOS, Linux) Voice Filter joins the sidebar; feeds the Hex Microphone (macOS driver, Linux PipeWire source)
@@ -724,8 +725,9 @@ cursor; the Accessibility function itself has no host test here.
 
 Mouse shortcuts off: the recorder ignores mouse buttons, `hex settings`
 refuses one, and a saved mouse-button shortcut goes back to its default when
-settings load (macOS), with a one-time note in General
-(`mouse_shortcut_notice`). Check:
+the lab is disabled or settings load (macOS), with a one-time note in General
+(`mouse_shortcut_notice`). The assistant slot is covered by
+`turning_mouse_shortcuts_off_repairs_assistant_binding_immediately`. Check:
 `mouse_shortcuts_go_back_to_their_default_while_their_labs_toggle_is_off` in
 [app_settings.rs](../../src/app_settings.rs).
 

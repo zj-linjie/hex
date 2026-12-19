@@ -3,6 +3,10 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
+    ("PandaDive", ["PandaDive"; 6]),
+    ("Use PandaDive with OpenCode Go in Voice Assistant", ["Użyj PandaDive z OpenCode Go w asystencie głosowym","在语音助手中使用 PandaDive 和 OpenCode Go","音声アシスタントで PandaDive と OpenCode Go を使う","PandaDive mit OpenCode Go im Sprachassistenten nutzen","Usa PandaDive con OpenCode Go en el asistente de voz","Використовувати PandaDive з OpenCode Go у голосовому асистенті"]),
+    ("Import reader identity", ["Importuj tożsamość lektora","导入朗读身份","読み上げ用の認証情報を読み込む","Vorleseidentität importieren","Importar identidad de lectura","Імпортувати профіль читання"]),
+    ("OpenCode Go receives tasks and may receive screenshots. Playback sends replies to Xiaozhi. Use a separate reader without cloud tools.", ["OpenCode Go otrzymuje zadania i może otrzymać zrzuty ekranu. Odtwarzanie wysyła odpowiedzi do Xiaozhi. Użyj osobnego lektora bez narzędzi w chmurze.","任务和可能用到的截图会发给 OpenCode Go。播放时将回复发给小智，请使用未绑定云端工具的独立朗读智能体。","タスクと必要な画面画像を OpenCode Go に送ります。再生時は回答を Xiaozhi に送ります。クラウドツールのない専用の読み上げ役を使ってください。","OpenCode Go erhält Aufgaben und ggf. Screenshots. Zur Wiedergabe gehen Antworten an Xiaozhi. Nutze ein eigenes Vorleseprofil ohne Cloud-Tools.","OpenCode Go recibe tareas y puede recibir capturas. Al reproducir, se envían respuestas a Xiaozhi. Usa un lector independiente sin herramientas en la nube.","OpenCode Go отримує завдання та іноді знімки екрана. Для озвучення відповіді надсилаються до Xiaozhi. Використовуйте окремий профіль без хмарних інструментів."]),
     ("OpenCode Go", ["OpenCode Go", "OpenCode Go", "OpenCode Go", "OpenCode Go", "OpenCode Go", "OpenCode Go"]),
     ("OpenCode Go · DeepSeek V4.1 Flash Fast", ["OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"]),
     ("Flash Fast for rewrites, voice prompts and hotword analysis", ["Flash Fast do korekty, poleceń głosowych i analizy słów kluczowych", "用 Flash Fast 润色、处理语音指令和分析热词", "Flash Fast で推敲、音声指示、ホットワード分析", "Flash Fast für Überarbeitung, Sprachbefehle und Schlüsselwörter", "Flash Fast para reescritura, voz y palabras clave", "Flash Fast для правок, голосових команд і ключових слів"]),
@@ -107,6 +111,10 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
+    ("PandaDive", "PandaDive"),
+    ("Use PandaDive with OpenCode Go in Voice Assistant", "Utiliser PandaDive avec OpenCode Go dans l’assistant vocal"),
+    ("Import reader identity", "Importer l’identité de lecture"),
+    ("OpenCode Go receives tasks and may receive screenshots. Playback sends replies to Xiaozhi. Use a separate reader without cloud tools.", "OpenCode Go reçoit les tâches et parfois des captures d’écran. La lecture envoie les réponses à Xiaozhi. Utilisez un lecteur distinct sans outils cloud."),
     ("OpenCode Go", "OpenCode Go"),
     ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),
     ("Flash Fast for rewrites, voice prompts and hotword analysis", "Utiliser Go pour la réécriture compatible, les commandes vocales et l’analyse des mots clés. La traduction conserve son modèle."),
@@ -231,6 +239,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
+    ("PandaDive", "PandaDive"),
+    ("Use PandaDive with OpenCode Go in Voice Assistant", "Usar PandaDive com OpenCode Go no assistente de voz"),
+    ("Import reader identity", "Importar identidade de leitura"),
+    ("OpenCode Go receives tasks and may receive screenshots. Playback sends replies to Xiaozhi. Use a separate reader without cloud tools.", "O OpenCode Go recebe tarefas e pode receber capturas de tela. A reprodução envia respostas ao Xiaozhi. Use um leitor separado sem ferramentas na nuvem."),
     ("OpenCode Go", "OpenCode Go"),
     ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),
     ("Flash Fast for rewrites, voice prompts and hotword analysis", "Use o Go para reescrita compatível, comandos de voz e análise de palavras-chave. A tradução mantém o modelo salvo."),
@@ -355,6 +367,10 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
+    ("PandaDive", "PandaDive"),
+    ("Use PandaDive with OpenCode Go in Voice Assistant", "Использовать PandaDive с OpenCode Go в голосовом ассистенте"),
+    ("Import reader identity", "Импортировать профиль озвучивания"),
+    ("OpenCode Go receives tasks and may receive screenshots. Playback sends replies to Xiaozhi. Use a separate reader without cloud tools.", "OpenCode Go получает задания и иногда снимки экрана. Для озвучивания ответы отправляются в Xiaozhi. Используйте отдельный профиль без облачных инструментов."),
     ("OpenCode Go", "OpenCode Go"),
     ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),
     ("Flash Fast for rewrites, voice prompts and hotword analysis", "Использовать Go для правок через совместимую модель, голосовых команд и анализа ключевых слов. Перевод сохраняет свою модель."),
@@ -479,6 +495,10 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
+    ("PandaDive", "PandaDive"),
+    ("Use PandaDive with OpenCode Go in Voice Assistant", "PandaDive és OpenCode Go használata a hangasszisztensben"),
+    ("Import reader identity", "Felolvasói azonosító importálása"),
+    ("OpenCode Go receives tasks and may receive screenshots. Playback sends replies to Xiaozhi. Use a separate reader without cloud tools.", "Az OpenCode Go feladatokat és esetenként képernyőképeket kap. A felolvasás elküldi a válaszokat a Xiaozhinak. Használjon külön felolvasót felhőeszközök nélkül."),
     ("Original text", "Eredeti szöveg"),
     ("OpenCode Go", "OpenCode Go"),
     ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),

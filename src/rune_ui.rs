@@ -1408,7 +1408,11 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     // Modes, or Meetings › Settings while OpenCode writes the summaries.
     changed |= ui.models.poll(
         ui.live()
-            && (ui.pane == Pane::Modes || platform_settings::summary_model_shown(ui))
+            && (ui.pane == Pane::Modes
+                || platform_settings::summary_model_shown(ui)
+                || (ui.pane == Pane::VoiceAssistant
+                    && !ui.labs_open
+                    && ui.settings.pandadive_enabled()))
             && ui.window.as_ref().is_some_and(rune::AppHandle::is_visible),
     );
     changed |= history::poll(ui);
@@ -1567,7 +1571,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), scrawl::pane(ui, p, &mut layer)),
         Pane::VoiceFilter => (Vec::new(), fun::pane(ui, p)),
-        Pane::VoiceAssistant => (Vec::new(), voice_assistant::pane(ui, p)),
+        Pane::VoiceAssistant => (Vec::new(), voice_assistant::pane(ui, p, &mut layer)),
         Pane::Translation => (Vec::new(), translation::pane(ui, p)),
         Pane::HudLab => hud_lab::pane(ui, p),
         Pane::Activity => activity::pane(ui, p),

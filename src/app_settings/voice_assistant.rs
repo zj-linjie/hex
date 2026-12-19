@@ -10,6 +10,7 @@ static VOICE_ASSISTANT_ENABLED: AtomicBool = AtomicBool::new(false);
 pub struct VoiceAssistantSettings {
     pub hotkey: HotkeyBinding,
     pub playback: bool,
+    pub pandadive_model: String,
 }
 
 impl Default for VoiceAssistantSettings {
@@ -23,11 +24,19 @@ impl Default for VoiceAssistantSettings {
                 key: None,
             },
             playback: true,
+            pandadive_model: String::new(),
         }
     }
 }
 
 impl AppSettings {
+    pub fn pandadive_enabled(&self) -> bool {
+        cfg!(target_os = "macos")
+            && self.labs.voice_assistant
+            && self.labs.pandadive
+            && crate::labs::Feature::VoiceAssistant.managed().is_none()
+            && crate::labs::Feature::PandaDive.managed().is_none()
+    }
     pub fn active_assistant_hotkey(&self) -> Option<&HotkeyBinding> {
         (cfg!(target_os = "macos")
             && self.labs.voice_assistant
@@ -47,13 +56,37 @@ pub(super) fn apply(settings: &AppSettings) {
         && settings.labs.voice_assistant
         && crate::labs::Feature::VoiceAssistant.managed().is_none();
     VOICE_ASSISTANT_ENABLED.store(enabled, Ordering::Release);
-    crate::voice_assistant::set_enabled(enabled);
+    if !enabled {
+        crate::voice_assistant::set_enabled(false);
+    }
+    #[cfg(target_os = "macos")]
+    crate::voice_assistant::configure_pandadive(
+        settings
+            .pandadive_enabled()
+            .then(|| settings.voice_assistant.pandadive_model.clone()),
+    );
     crate::voice_assistant::set_playback(settings.voice_assistant.playback);
+    if enabled {
+        crate::voice_assistant::set_enabled(true);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pandadive_requires_both_labs_and_retains_the_model() {
+        let mut settings = AppSettings::default();
+        assert!(!settings.labs.pandadive);
+        settings.labs.pandadive = true;
+        assert!(!settings.pandadive_enabled());
+        settings.voice_assistant.pandadive_model = "opencode-go/example".into();
+        settings.labs.voice_assistant = true;
+        let saved: AppSettings =
+            serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+        assert_eq!(saved.pandadive_enabled(), cfg!(target_os = "macos"));
+        assert_eq!(saved.voice_assistant.pandadive_model, "opencode-go/example");
+    }
     #[test]
     fn assistant_defaults_and_saved_binding_preserve_other_settings() {
         let mut settings: AppSettings = serde_json::from_str("{}").unwrap();

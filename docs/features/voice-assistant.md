@@ -1,6 +1,6 @@
 # Voice assistant (Labs, macOS)
 
-The personal fork's optional assistant uses the existing Xiaozhi official
+With PandaDive off, the personal fork's optional assistant uses the existing Xiaozhi official
 backend and its configured MCP bridge. Local dictation continues to use Hex's
 local speech model. The assistant does not paste into another app or change
 Paste Last, and contains no independent model/tool execution loop.
@@ -66,6 +66,64 @@ The official protocol has no turn IDs. Completed turns can keep their
 connection and context; interrupting replaces it to fence late audio/text.
 Cloud context after replacement is not guaranteed. A failure never replays an
 operation. Clearing a local display is not a cloud-memory reset.
+
+## PandaDive (macOS, off by default)
+
+See the [PRD](../plans/pandadive-assistant-prd.md). The separate
+[PandaDive by AICodeKing](https://github.com/aicodeking/PandaDive) companion
+requires Apple silicon, macOS 26 or later, and a compatible configured
+OpenCode Go account. Hex reads the registered OpenCode service catalog.
+Hex calls the same registered service for each model response and keeps
+credentials out of the companion. Listing a model does not establish access.
+PandaDive uses AppleToolbox and its approval UI for up to six calls. Only
+`system_info` and `open_app` run without confirmation. System information includes the foreground
+app, appearance, time, battery and volume. The bridge excludes shell tools
+and vision-driven mouse and keyboard control.
+
+For each app launch, PandaDive matches the filename, bundle ID, display name
+and Chinese bundle names in the top level of /Applications, ~/Applications,
+the system Applications and Utilities directories, and CoreServices.
+The list stays on the Mac. A missing or ambiguous name stops the launch.
+Hex displays the failure as a reply and can read it aloud when playback is on.
+A live Go request opened a previously stopped app by its Chinese name without
+a click. A missing-app fixture returned a Chinese explanation. This check
+used the companion pipe directly and did not exercise the physical shortcut.
+
+1. Build the [companion](../../scripts/pandadive/README.md). The stock DMG
+   lacks the one-shot task entry point. Keep the original assistant identity.
+2. Enable both Voice Assistant and PandaDive in Labs. Select a model in
+   Voice Assistant, or set `voice_assistant.pandadive_model` to the exact
+   `opencode-go/<id>` from the catalog. Opening the picker refreshes it.
+   The selection is independent of dictation and meetings. Neither an empty
+   selection nor an unavailable model falls back to another provider.
+3. Hold the assistant shortcut or use Start speaking. Hex passes the 16 kHz
+   clip to the shared transcription engine. It sends the resulting text to
+   one local companion over stdin. OpenCode Go may receive task text, tool
+   results and screen text from approved OCR. The companion uses a fresh conversation and
+   skips its usual turn archive. External services can have separate retention.
+   The companion times out after 180 seconds. Cancellation discards late results
+   and stops the local process group, but cannot reverse completed actions.
+4. The pane displays the original answer. With Play replies off, the task
+   ends here. For speech, provision a **different device** on a dedicated
+   Xiaozhi agent without external tools, select the desired voice and import
+   its activated identity with Import reader identity. The device check
+   cannot verify the cloud agent's configuration. The identity is stored in
+   `pandadive/reader-identity.json` under Hex's support directory. Leave
+   playback off for sensitive answers.
+5. Only a fixed Mandarin trigger recording is uploaded to Xiaozhi. The
+   device MCP tool returns this turn's answer once. The cloud model can
+   paraphrase or change pronunciations. It cannot overwrite the displayed
+   answer. Missing reader credentials or replies over 1,200 characters keep
+   the text available without playback. A voice error never repeats a task.
+   Tasks and answers are limited to 16 KiB each. Disable PandaDive to
+   restore the original assistant. Disabling Voice Assistant stops both.
+
+Fixtures: `mac-pandadive`, `mac-labs-pandadive`. Tests cover the two gates,
+catalog filtering, single-use text delivery, local process I/O and a mock
+WebSocket. The opt-in `live_reader_roundtrip` test took a synthetic Mandarin
+WAV through the local engine, Go, PandaDive and a dedicated reader. The
+returned subtitles matched the answer and Opus decoded to non-silent PCM.
+Physical shortcuts, approval clicks and speaker output require separate checks.
 
 ## Sources and verification limits
 
