@@ -281,6 +281,9 @@ impl Feature {
             }
             Self::VoiceAssistant => "Talk to your Xiaozhi assistant (macOS)",
             Self::CompatibleRewrite => "Rewrite dictation through a compatible text model (macOS)",
+            Self::OpenCodeGo => {
+                "Use OpenCode Go DeepSeek V4.1 Flash Fast for compatible rewrites, voice prompts and hotword analysis (macOS)"
+            }
             Self::SkipShortDeepseek => "Skip DeepSeek rewriting for short dictations (macOS)",
             Self::Hotfix => {
                 "Analyze short differences from retained dictations with the model service configured in Output. Each manual send and the optional schedule require their own authorization. Review suggestions before they enter your shared vocabulary (macOS)"

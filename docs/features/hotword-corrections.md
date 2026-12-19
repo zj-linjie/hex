@@ -9,8 +9,7 @@ continues to work through Output and `hex vocabulary`.
 - **Analyze now…** starts with the last seven days. Start and end accept
   local dates (`YYYY-MM-DD`), relative dates such as `7d`, and `now`.
   The confirmation shows the selected range, the retained records and sample
-  coverage, and the service URL and model from Output's global Compatible
-  model configuration. Each run needs its own confirmation.
+  coverage, and the active analysis destination and model. Each run needs its own confirmation.
 - Review each suggestion's intended term, optional misheard spelling,
   and number of distinct supporting dictations. Open its evidence to see
   small before-and-after excerpts read from History. Edit or remove
@@ -42,16 +41,20 @@ becomes the next range's starting point. On failure, the range stays
 available for retry and the next occurrence stays on the cadence.
 
 Revoking the schedule stops its sends. Turning the lab off or changing the
-service URL, model, or credential path invalidates the grant. An
+active service, model, or credential path invalidates the grant. Switching
+to or from OpenCode Go requires fresh schedule authorization. An
 authentication failure pauses the schedule. Reauthorize the schedule to
 resume. In-flight responses from invalidated runs are discarded.
 The pending queue is shared by manual and scheduled runs.
 
 ## Data sent and stored
 
-Analysis runs independently of dictation and uses the global compatible
-service even with the dictation rewrite lab off. Hex accepts HTTPS and
-loopback HTTP and follows no redirects. It sends changed spans from
+Analysis runs independently of dictation. With Labs › OpenCode Go on,
+each authorized batch uses the registered local OpenCode service and
+`opencode-go/deepseek-v4.1-flash-fast`. Hex checks authorization before
+each attempt and discards stale results. With Go off it uses the global
+compatible service even with the dictation rewrite lab off. Direct requests
+accept HTTPS and loopback HTTP and follow no redirects. Hex sends changed spans from
 ordinary, uncanceled dictations with temporary sample numbers. Local
 filtering skips unrelated rewrites and final texts containing quoted spans
 that might have been inserted from the clipboard. Each side

@@ -1037,6 +1037,17 @@
       "title": "Compatible text model"
     },
     {
+      "added": "2026-12-19",
+      "group": "output",
+      "groupTitle": "Output",
+      "id": "opencode-go",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Flash Fast for rewrites, voice prompts and hotword analysis",
+      "title": "OpenCode Go"
+    },
+    {
       "added": "2026-11-08",
       "group": "output",
       "groupTitle": "Output",

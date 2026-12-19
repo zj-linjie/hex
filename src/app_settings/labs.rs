@@ -110,6 +110,7 @@ pub struct LabsSettings {
     /// The voice assistant's opt-in switch (`Feature::VoiceAssistant`).
     pub voice_assistant: bool,
     pub compatible_rewrite: bool,
+    pub opencode_go: bool,
     pub skip_short_deepseek: bool,
     /// Live text beside the HUD while dictating.
     pub live_text: bool,
@@ -538,6 +539,7 @@ impl Default for LabsSettings {
             hotfix: false,
             voice_assistant: false,
             compatible_rewrite: false,
+            opencode_go: false,
             skip_short_deepseek: false,
             live_text: false,
             faster_live_text: false,

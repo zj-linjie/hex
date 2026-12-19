@@ -3,6 +3,9 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
+    ("OpenCode Go", ["OpenCode Go", "OpenCode Go", "OpenCode Go", "OpenCode Go", "OpenCode Go", "OpenCode Go"]),
+    ("OpenCode Go · DeepSeek V4.1 Flash Fast", ["OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"]),
+    ("Flash Fast for rewrites, voice prompts and hotword analysis", ["Flash Fast do korekty, poleceń głosowych i analizy słów kluczowych", "用 Flash Fast 润色、处理语音指令和分析热词", "Flash Fast で推敲、音声指示、ホットワード分析", "Flash Fast für Überarbeitung, Sprachbefehle und Schlüsselwörter", "Flash Fast para reescritura, voz y palabras clave", "Flash Fast для правок, голосових команд і ключових слів"]),
     ("Skip DeepSeek for short dictations", ["Skip DeepSeek for short dictations", "短听写跳过 DeepSeek", "Skip DeepSeek for short dictations", "Skip DeepSeek for short dictations", "Skip DeepSeek for short dictations", "Skip DeepSeek for short dictations"]),
     ("Skip DeepSeek rewriting for 20 characters or fewer", ["Skip DeepSeek rewriting for 20 characters or fewer", "不超过 20 个有效字符时跳过 DeepSeek 润色", "Skip DeepSeek rewriting for 20 characters or fewer", "Skip DeepSeek rewriting for 20 characters or fewer", "Skip DeepSeek rewriting for 20 characters or fewer", "Skip DeepSeek rewriting for 20 characters or fewer"]),
     ("Selected: {}", ["Selected: {}", "已选择：{}", "Selected: {}", "Selected: {}", "Selected: {}", "Selected: {}"]),
@@ -54,7 +57,7 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Sending to the translation service…", ["Wysyłanie do usługi tłumaczenia…", "正在发送到翻译服务…", "翻訳サービスに送信中…", "Wird an den Übersetzungsdienst gesendet…", "Enviando al servicio de traducción…", "Надсилання до служби перекладу…"]),
     ("Looking up…", ["Szukanie…", "正在查询…", "検索中…", "Wird nachgeschlagen…", "Buscando…", "Пошук…"]),
     ("Enter English text to translate", ["Wpisz angielski tekst do tłumaczenia", "输入要翻译的英文", "翻訳する英語を入力", "Gib englischen Text zum Übersetzen ein", "Escribe texto en inglés para traducir", "Введіть англійський текст для перекладу"]),
-    ("Original", ["Oryginał", "原文", "原文", "Original", "Original", "Оригінал"]),
+    ("Original text", ["Oryginał", "原文", "原文", "Original", "Original", "Оригінал"]),
     ("Chinese", ["Chiński", "中文", "中国語", "Chinesisch", "Chino", "Китайська"]),
     ("Speak British English", ["Mów po brytyjsku", "朗读英式英语", "イギリス英語で話す", "Britisches Englisch sprechen", "Hablar inglés británico", "Озвучити британською англійською"]),
     ("Speak US English", ["Mów po amerykańsku", "朗读美式英语", "アメリカ英語で話す", "US-Englisch sprechen", "Hablar inglés de EE. UU.", "Озвучити американською англійською"]),
@@ -90,7 +93,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Open Language & Region settings", ["Otwórz ustawienia języka i regionu", "打开语言与地区设置", "言語と地域の設定を開く", "Sprache & Region öffnen", "Abrir ajustes de idioma y región", "Відкрити параметри мови і регіону"]),
     ("Open compatible API settings", ["Otwórz ustawienia zgodnego API", "打开兼容 API 设置", "互換 API 設定を開く", "Kompatible-API-Einstellungen öffnen", "Abrir ajustes de API compatible", "Відкрити параметри сумісного API"]),
     ("Translate online…", ["Tłumacz online…", "在线翻译…", "オンラインで翻訳…", "Online übersetzen…", "Traducir en línea…", "Перекласти онлайн…"]),
-    ("Open in Hex", ["Otwórz w Hex", "在 Hex 中打开", "Hex で開く", "In Hex öffnen", "Abrir en Hex", "Відкрити в Hex"]),
     ("Open translation window", ["Otwórz okno tłumaczenia", "打开翻译窗口", "翻訳ウィンドウを開く", "Übersetzungsfenster öffnen", "Abrir ventana de traducción", "Відкрити вікно перекладу"]),
     ("The English–Chinese dictionary is not installed", ["Słownik angielsko-chiński nie jest zainstalowany", "未安装英汉词典", "英中辞書がインストールされていません", "Das Englisch–Chinesisch-Wörterbuch ist nicht installiert", "El diccionario inglés-chino no está instalado", "Англійсько-китайський словник не встановлено"]),
     ("On-device translation failed", ["Tłumaczenie na urządzeniu nieudane", "设备翻译失败", "オンデバイス翻訳に失敗しました", "Übersetzung auf dem Gerät fehlgeschlagen", "Falló la traducción en el dispositivo", "Переклад на пристрої не вдався"]),
@@ -105,6 +107,9 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
+    ("OpenCode Go", "OpenCode Go"),
+    ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),
+    ("Flash Fast for rewrites, voice prompts and hotword analysis", "Utiliser Go pour la réécriture compatible, les commandes vocales et l’analyse des mots clés. La traduction conserve son modèle."),
     ("Transfers", "Transfers"),
     ("Receive queued text, images, and files from Hex Mobile on this Mac", "Receive queued text, images, and files from Hex Mobile on this Mac"),
     ("A transfer arrived from Hex Mobile.", "A transfer arrived from Hex Mobile."),
@@ -171,7 +176,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Sending to the translation service…", "Envoi au service de traduction…"),
     ("Looking up…", "Recherche…"),
     ("Enter English text to translate", "Saisissez du texte anglais à traduire"),
-    ("Original", "Original"),
+    ("Original text", "Original"),
     ("Chinese", "Chinois"),
     ("Speak British English", "Lire en anglais britannique"),
     ("Speak US English", "Lire en anglais américain"),
@@ -207,7 +212,6 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Open Language & Region settings", "Ouvrir les réglages Langue et région"),
     ("Open compatible API settings", "Ouvrir les réglages d’API compatible"),
     ("Translate online…", "Traduire en ligne…"),
-    ("Open in Hex", "Ouvrir dans Hex"),
     ("Open translation window", "Ouvrir la fenêtre de traduction"),
     ("The English–Chinese dictionary is not installed", "Le dictionnaire anglais–chinois n’est pas installé"),
     ("On-device translation failed", "Échec de la traduction sur l’appareil"),
@@ -227,6 +231,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
+    ("OpenCode Go", "OpenCode Go"),
+    ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),
+    ("Flash Fast for rewrites, voice prompts and hotword analysis", "Use o Go para reescrita compatível, comandos de voz e análise de palavras-chave. A tradução mantém o modelo salvo."),
     ("Transfers", "Transfers"),
     ("Receive queued text, images, and files from Hex Mobile on this Mac", "Receive queued text, images, and files from Hex Mobile on this Mac"),
     ("A transfer arrived from Hex Mobile.", "A transfer arrived from Hex Mobile."),
@@ -293,7 +300,7 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Sending to the translation service…", "Enviando ao serviço de tradução…"),
     ("Looking up…", "Consultando…"),
     ("Enter English text to translate", "Digite texto em inglês para traduzir"),
-    ("Original", "Original"),
+    ("Original text", "Original"),
     ("Chinese", "Chinês"),
     ("Speak British English", "Falar inglês britânico"),
     ("Speak US English", "Falar inglês americano"),
@@ -329,7 +336,6 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Open Language & Region settings", "Abrir ajustes de Idioma e região"),
     ("Open compatible API settings", "Abrir ajustes de API compatível"),
     ("Translate online…", "Traduzir online…"),
-    ("Open in Hex", "Abrir no Hex"),
     ("Open translation window", "Abrir janela de tradução"),
     ("The English–Chinese dictionary is not installed", "O dicionário inglês–chinês não está instalado"),
     ("On-device translation failed", "A tradução no dispositivo falhou"),
@@ -349,6 +355,9 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
+    ("OpenCode Go", "OpenCode Go"),
+    ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),
+    ("Flash Fast for rewrites, voice prompts and hotword analysis", "Использовать Go для правок через совместимую модель, голосовых команд и анализа ключевых слов. Перевод сохраняет свою модель."),
     ("Transfers", "Transfers"),
     ("Receive queued text, images, and files from Hex Mobile on this Mac", "Receive queued text, images, and files from Hex Mobile on this Mac"),
     ("A transfer arrived from Hex Mobile.", "A transfer arrived from Hex Mobile."),
@@ -415,7 +424,7 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Sending to the translation service…", "Отправка в службу перевода…"),
     ("Looking up…", "Поиск…"),
     ("Enter English text to translate", "Введите английский текст для перевода"),
-    ("Original", "Оригинал"),
+    ("Original text", "Оригинал"),
     ("Chinese", "Китайский"),
     ("Speak British English", "Произнести британским английским"),
     ("Speak US English", "Произнести американским английским"),
@@ -451,7 +460,6 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Open Language & Region settings", "Открыть настройки языка и региона"),
     ("Open compatible API settings", "Открыть настройки совместимого API"),
     ("Translate online…", "Перевести онлайн…"),
-    ("Open in Hex", "Открыть в Hex"),
     ("Open translation window", "Открыть окно перевода"),
     ("The English–Chinese dictionary is not installed", "Англо-китайский словарь не установлен"),
     ("On-device translation failed", "Перевод на устройстве не удался"),
@@ -471,6 +479,10 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
+    ("Original text", "Eredeti szöveg"),
+    ("OpenCode Go", "OpenCode Go"),
+    ("OpenCode Go · DeepSeek V4.1 Flash Fast", "OpenCode Go · DeepSeek V4.1 Flash Fast"),
+    ("Flash Fast for rewrites, voice prompts and hotword analysis", "A Go végzi a kompatibilis átírást, a hangutasításokat és a kulcsszóelemzést. A fordítás modellje nem változik."),
     ("Skip DeepSeek for short dictations", "Rövid diktálásoknál a DeepSeek kihagyása"),
     ("Skip DeepSeek rewriting for 20 characters or fewer", "Legfeljebb 20 karakteres szövegnél a DeepSeek átírásának kihagyása"),
     ("Selected: {}", "Kiválasztva: {}"),

@@ -11,6 +11,7 @@ impl Feature {
             Self::Meetings => "Meetings (beta)",
             Self::VoiceFilter => "Voice Filter",
             Self::VoiceAssistant => "Voice Assistant",
+            Self::OpenCodeGo => "OpenCode Go",
             Self::CompatibleRewrite => "Compatible text model",
             Self::SkipShortDeepseek => "Skip DeepSeek for short dictations",
             Self::Translation => "Translation",
@@ -117,6 +118,7 @@ impl Feature {
             Self::Meetings => "Record calls and keep a written copy",
             Self::VoiceFilter => "A Hex Microphone other apps can pick, with live voice filters",
             Self::VoiceAssistant => "Talk to your Xiaozhi assistant",
+            Self::OpenCodeGo => "Flash Fast for rewrites, voice prompts and hotword analysis",
             Self::CompatibleRewrite => "Rewrite dictation through a configured text model",
             Self::SkipShortDeepseek => "Skip DeepSeek rewriting for 20 characters or fewer",
             Self::Translation => {

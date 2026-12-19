@@ -518,3 +518,27 @@ fn review_refuses_ambiguous_aliases_and_can_add_the_term_alone() {
         SaveOutcome::Exists
     );
 }
+
+#[test]
+fn go_changes_the_analysis_grant_without_reading_the_direct_credential() {
+    let mut settings = AppSettings::default();
+    settings.labs.hotfix = true;
+    let direct = &mut settings
+        .dictation_processing
+        .default_mode
+        .post_processing
+        .compatible;
+    direct.base_url = "https://example.test/v1".into();
+    direct.model = "original".into();
+    direct.credential_path = "/missing".into();
+    let original = Config::from(&settings).unwrap();
+    assert!(original.credential().is_err());
+    settings.labs.opencode_go = true;
+    let go = Config::from(&settings).unwrap();
+    assert_ne!(go.binding(), original.binding());
+    assert!(go.configured());
+    assert_eq!(go.credential().unwrap(), None);
+    assert_eq!(go.target.model, "deepseek-v4.1-flash-fast");
+    settings.labs.opencode_go = false;
+    assert_eq!(Config::from(&settings).unwrap(), original);
+}

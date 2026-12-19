@@ -727,7 +727,7 @@ mod tests {
         include_str!("../rune_ui/vocabulary.rs"),
         include_str!("../rune_ui/translation/mod.rs"),
         include_str!("../rune_ui/transfers/mod.rs"),
-        include_str!("../rune_ui/hotfix.rs"),
+        include_str!("../rune_ui/hotfix/mod.rs"),
         #[cfg(target_os = "macos")]
         include_str!("../transfers/macos.rs"),
         include_str!("../rune_ui/translation/content.rs"),

@@ -181,7 +181,11 @@ fn steps(ui: &Ui, mode: &DictationMode) -> Vec<Step> {
             detail: if ui.settings.labs.compatible_rewrite
                 && mode.post_processing.compatible.selected
             {
-                Some(mode.post_processing.compatible.model.clone())
+                if ui.settings.labs.opencode_go {
+                    Some(crate::dictation::processor::GO_MODEL_ID.into())
+                } else {
+                    Some(mode.post_processing.compatible.model.clone())
+                }
             } else {
                 mode.post_processing.model.clone()
             },
@@ -286,7 +290,9 @@ fn compatible_settings(ui: &Ui, p: Paint) -> El {
         .color(p.text()),
     );
     if rewrite {
-        let selected = if config.compatible.selected {
+        let selected = if config.compatible.selected && ui.settings.labs.opencode_go {
+            tr("OpenCode Go · DeepSeek V4.1 Flash Fast")
+        } else if config.compatible.selected {
             tr("Compatible model")
         } else if config.enabled {
             "OpenCode"

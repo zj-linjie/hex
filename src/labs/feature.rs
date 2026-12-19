@@ -130,7 +130,7 @@ macro_rules! define_features {
             pub const fn lock(self) -> Option<crate::policy::Lock> {
                 match self {
                     Self::Meetings => Some(crate::policy::Lock::Meetings),
-                    Self::VoicePrompt => Some(crate::policy::Lock::OpenCodeProcessing),
+                    Self::VoicePrompt | Self::OpenCodeGo => Some(crate::policy::Lock::OpenCodeProcessing),
                     _ if matches!(self.group(), Group::Annotate) => {
                         Some(crate::policy::Lock::Annotate)
                     }
@@ -237,6 +237,7 @@ define_features! {
     ConfirmLongCancels => labs(confirm_long_cancels), "confirm-long-cancels", Dictation, Everyone, EVERY, 20261125;
     VoiceAssistant => labs(voice_assistant), "voice-assistant", Dictation, Everyone, MACOS, 20261103, extra: ["voice_assistant.hotkey", "voice_assistant.playback"];
     CompatibleRewrite => labs(compatible_rewrite), "compatible-rewrite", Output, Everyone, MACOS, 20261106;
+    OpenCodeGo => labs(opencode_go), "opencode-go", Output, Everyone, MACOS, 20261219;
     SkipShortDeepseek => labs(skip_short_deepseek), "skip-short-deepseek", Output, Everyone, MACOS, 20261108;
     Translation => labs(translation), "translation", Output, Everyone, MACOS, 20261109, extra: ["translation.hotkey"];
     Hotfix => labs(hotfix), "hotfix", History, Everyone, MACOS, 20261130;

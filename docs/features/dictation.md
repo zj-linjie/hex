@@ -704,6 +704,25 @@ what it was. A cancelled capture discards a late read. See [labs.md](labs.md)
 for the prompt wording, bounds, and checks. Not observed: a real Mac reading a
 real text field, or a rewritten word corrected by the text around the cursor.
 
+### OpenCode Go for compatible text processing (macOS)
+
+With Labs › Compatible text model on and Compatible model selected in Output,
+enable Labs › OpenCode Go (`hex labs on opencode-go`)
+to route rewrites and Rewrite by voice through the registered OpenCode service.
+The switch defaults off. Switching it off restores the saved compatible
+configuration. It also changes the destination for [hotword analysis](hotword-corrections.md).
+Translation keeps its own existing use of the saved compatible configuration.
+Local speech recognition, explicit OpenCode modes, and modes with no compatible
+selection keep their existing behavior.
+
+The request names `opencode-go/deepseek-v4.1-flash-fast` on
+`POST /api/experimental/generate/text`. No other model or direct API is tried
+on failure. The existing short DeepSeek skip still allows spoken instructions.
+OpenCode manages credentials and any workspace balance fallback.
+The processor tests cover the pinned request, cancellation and the switch back.
+The `output-go` fixture shows the selection. These checks do not establish
+subscription billing or live microphone behavior.
+
 ### OpenCode Rewrite Models
 
 A dictation's OpenCode rewrite or voice prompt with no chosen model walks Hex's

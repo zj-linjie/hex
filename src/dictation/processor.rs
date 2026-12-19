@@ -15,6 +15,16 @@ use crate::dictation::vocabulary::VocabularyEntry;
 mod generation;
 mod processed;
 
+pub(crate) const GO_MODEL_ID: &str = "deepseek-v4.1-flash-fast";
+
+fn go_model() -> Model {
+    Model {
+        provider: "opencode-go".into(),
+        id: GO_MODEL_ID.into(),
+        variant: None,
+    }
+}
+
 pub use self::processed::{Processed, ProcessingObservation};
 
 use self::generation::{
@@ -635,7 +645,7 @@ impl Profiles {
             && profile
                 .compatible
                 .as_ref()
-                .is_some_and(|config| is_deepseek(&config.base_url))
+                .is_some_and(|config| crate::labs::opencode_go() || is_deepseek(&config.base_url))
             && short_transcript(&corrected);
         if short_deepseek {
             tracing::info!(
@@ -710,7 +720,7 @@ impl Profiles {
     }
 }
 
-// Only the official direct DeepSeek API is covered; a compatible gateway may
+// For direct requests only the official DeepSeek API is covered; a compatible gateway may
 // serve unrelated providers and must retain its existing behavior.
 fn is_deepseek(base: &str) -> bool {
     url::Url::parse(base)
@@ -805,6 +815,17 @@ fn generate_observed(
     profile_name: &str,
     started: Instant,
 ) -> (Option<String>, ProcessingObservation) {
+    // Resolve both compatible rewrites and spoken instructions at request time.
+    // An explicit model bypasses the ranked candidates and server default.
+    if compatible.is_some() && crate::labs::opencode_go() {
+        let model = go_model();
+        let result = generate_go_checked(prompt, deadline, cancelled, crate::labs::opencode_go)
+            .map(|text| Generated {
+                text,
+                model: Some(model.clone()),
+            });
+        return observed(result, Some(&model), profile_name, started.elapsed());
+    }
     let result = if let Some(config) = compatible {
         if cancelled.load(Ordering::Acquire) {
             Err(eyre!("Generation was cancelled"))
@@ -1263,6 +1284,17 @@ fn vocabulary_lines(vocabulary: &[VocabularyEntry]) -> String {
 fn generate(prompt: &str, model: Option<&Model>, deadline: Duration) -> Result<String> {
     generate_cancellable(prompt, model, deadline, &AtomicBool::new(false))
         .map(|generated| generated.text)
+}
+
+pub(crate) fn generate_go_checked(
+    prompt: &str,
+    deadline: Duration,
+    cancelled: &AtomicBool,
+    authorized: impl Fn() -> bool,
+) -> Result<String> {
+    let started = Instant::now();
+    let service = generation_service(started, deadline, cancelled)?;
+    generation::go_request(&service, prompt, started, deadline, cancelled, authorized)
 }
 
 fn generate_cancellable(
@@ -2494,6 +2526,100 @@ mod tests {
             "{}",
             posted[0]
         );
+    }
+
+    #[test]
+    fn go_pins_the_subscription_model_and_checks_permission_before_sending() {
+        let (service, server) = generation_server(vec![(
+            "/api/experimental/generate/text",
+            200,
+            r#"{"data":{"text":"done"}}"#,
+        )]);
+        let send = |authorized| {
+            generation::go_request(
+                &service,
+                "fixture",
+                Instant::now(),
+                Duration::from_secs(5),
+                &AtomicBool::new(false),
+                || authorized,
+            )
+        };
+        assert!(
+            send(false)
+                .unwrap_err()
+                .to_string()
+                .contains("authorization changed")
+        );
+        assert_eq!(send(true).unwrap(), "done");
+        let requests = server.join().unwrap();
+        assert_eq!(requests.len(), 1);
+        let body: serde_json::Value = serde_json::from_slice(&requests[0]).unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "prompt":"fixture", "model":{"providerID":"opencode-go","id":"deepseek-v4.1-flash-fast"}
+            })
+        );
+    }
+
+    #[test]
+    fn go_never_retains_a_provider_error_body() {
+        let (service, server) = generation_server(vec![(
+            "/api/experimental/generate/text",
+            403,
+            r#"{"message":"private prompt"}"#,
+        )]);
+        let error = generation::go_request(
+            &service,
+            "fixture",
+            Instant::now(),
+            Duration::from_secs(5),
+            &AtomicBool::new(false),
+            || true,
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), "OpenCode Go HTTP 403");
+        assert_eq!(server.join().unwrap().len(), 1);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn go_routes_compatible_rewrites_and_voice_prompts_without_direct_fallback() {
+        let mut labs = crate::app_settings::LabsSettings::default();
+        labs.opencode_go = true;
+        crate::labs::apply(&labs);
+        let mut profile = Profile::new("Global", "Rewrite").ai_enabled(true);
+        profile.compatible = Some(crate::app_settings::CompatibleRewriteSettings {
+            selected: true,
+            credential_path: "/missing".into(),
+            ..Default::default()
+        });
+        let profiles = Profiles::new(profile);
+        let run = |text, skip| {
+            profiles.process_cancellable_with(
+                text,
+                "zh",
+                &ContextSnapshot::default(),
+                &AtomicBool::new(true),
+                Source::Dictation,
+                Some("请帮我改写一下"),
+                skip,
+            )
+        };
+        assert!(run("原句", true).observation.is_none());
+        for result in [run("原句", false), run("原句请帮我改写一下正式一点", true)] {
+            let observation = result.observation.unwrap();
+            assert_eq!(
+                observation.model.as_deref(),
+                Some("opencode-go/deepseek-v4.1-flash-fast")
+            );
+            assert!(observation.fallback.is_some());
+            assert_eq!(result.text, "原句");
+        }
+        labs.opencode_go = false;
+        crate::labs::apply(&labs);
+        assert!(run("原句", false).observation.unwrap().model.is_none());
     }
 
     #[test]

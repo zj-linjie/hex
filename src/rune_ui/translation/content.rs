@@ -348,7 +348,7 @@ fn phrase_card<S: 'static>(p: Paint, phrase: &PhraseResult, snap: &Snapshot) -> 
         .key("translation-phrase")
         .gap(8.0)
         .child(
-            text(tr("Original"))
+            text(tr("Original text"))
                 .key("original-label")
                 .font(DESCRIPTION)
                 .color(p.muted()),

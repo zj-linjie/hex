@@ -654,6 +654,10 @@ pub fn microphone_linger() -> Option<std::time::Duration> {
     }
 }
 
+pub(crate) fn opencode_go() -> bool {
+    feature_on(Feature::OpenCodeGo)
+}
+
 /// Skip DeepSeek rewriting for short dictations (macOS; read where each
 /// dictation's processing policy forms).
 pub(crate) fn skip_short_deepseek() -> bool {

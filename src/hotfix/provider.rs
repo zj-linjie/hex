@@ -8,7 +8,7 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 
 use crate::app_settings::AppSettings;
-use crate::dictation::compatible_api;
+use crate::dictation::{compatible_api, processor};
 use crate::history;
 
 use super::{Candidate, Status, Target, analysis, lock, retained};
@@ -18,6 +18,7 @@ const DISCLOSURE_VERSION: u8 = 1;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Config {
     pub(super) target: Target,
+    go: bool,
     credential_path: String,
     deadline: Duration,
     binding: String,
@@ -30,31 +31,52 @@ impl Config {
         }
         let processing = &settings.dictation_processing.default_mode.post_processing;
         let compatible = &processing.compatible;
-        let target = Target {
-            url: compatible.base_url.trim().to_owned(),
-            model: compatible.model.trim().to_owned(),
+        let go = crate::labs::Feature::OpenCodeGo
+            .enabled_under(settings, crate::policy::Policy::current());
+        let (target, credential_path) = if go {
+            (
+                Target {
+                    url: "https://opencode.ai/inference/go".into(),
+                    model: processor::GO_MODEL_ID.into(),
+                },
+                String::new(),
+            )
+        } else {
+            (
+                Target {
+                    url: compatible.base_url.trim().to_owned(),
+                    model: compatible.model.trim().to_owned(),
+                },
+                compatible.credential_path.clone(),
+            )
         };
         let encoded = serde_json::to_vec(&(
             DISCLOSURE_VERSION,
             &target.url,
             &target.model,
-            &compatible.credential_path,
+            &credential_path,
         ))
         .expect("authorization scope serializes");
-        let binding = Sha256::digest(encoded)
+        let binding: String = Sha256::digest(encoded)
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
         Some(Self {
             target,
-            credential_path: compatible.credential_path.clone(),
+            go,
+            credential_path,
             deadline: Duration::from_secs(processing.deadline_seconds.clamp(1, 120)),
-            binding,
+            binding: if go {
+                format!("opencode-go/{binding}")
+            } else {
+                binding
+            },
         })
     }
 
     pub(super) fn configured(&self) -> bool {
-        !self.target.model.is_empty() && compatible_api::endpoint(&self.target.url).is_ok()
+        self.go
+            || (!self.target.model.is_empty() && compatible_api::endpoint(&self.target.url).is_ok())
     }
 
     pub(super) fn binding(&self) -> &str {
@@ -62,6 +84,9 @@ impl Config {
     }
 
     pub(super) fn credential(&self) -> Result<Option<String>, Status> {
+        if self.go {
+            return Ok(None);
+        }
         compatible_api::credential(&self.credential_path, &self.target.url)
             .map_err(|_| Status::Credentials)
     }
@@ -139,14 +164,23 @@ pub(super) fn analyze(
         }
         let credential = config.credential()?;
         let prompt = analysis::prompt(batch);
-        let reply = compatible_api::generate_checked(
-            &config.target.url,
-            &config.target.model,
-            credential.as_deref(),
-            &prompt,
-            config.deadline,
-            || check().is_ok(),
-        )
+        let reply = if config.go {
+            processor::generate_go_checked(
+                &prompt,
+                config.deadline,
+                &std::sync::atomic::AtomicBool::new(false),
+                || check().is_ok(),
+            )
+        } else {
+            compatible_api::generate_checked(
+                &config.target.url,
+                &config.target.model,
+                credential.as_deref(),
+                &prompt,
+                config.deadline,
+                || check().is_ok(),
+            )
+        }
         .map_err(|error| classify(&error.to_string()))?;
         check()?;
         candidates.extend(analysis::validate(&reply, batch)?);

@@ -255,6 +255,19 @@ pub(super) const SCENES: &[Scene] = &[
         output::fixture(ui);
         ui.pane = Pane::Output;
     }),
+    ("output-go", |ui| {
+        *ui = portal_fixture();
+        output::fixture(ui);
+        ui.settings.labs.compatible_rewrite = true;
+        ui.settings.labs.opencode_go = true;
+        ui.settings
+            .dictation_processing
+            .default_mode
+            .post_processing
+            .compatible
+            .selected = true;
+        ui.pane = Pane::Output;
+    }),
     ("output-open", |ui| {
         *ui = portal_fixture();
         output::fixture(ui);
@@ -1009,6 +1022,11 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-labs-category", |ui| {
         labs_with_some_on(ui);
         ui.lab_store.group = Some(crate::labs::Group::Shortcuts);
+    }),
+    ("mac-labs-go", |ui| {
+        labs_with_some_on(ui);
+        ui.settings.labs.opencode_go = true;
+        ui.lab_store.search = rune::TextEdit::new("Flash Fast".to_string());
     }),
     ("mac-labs-search", |ui| {
         labs_with_some_on(ui);

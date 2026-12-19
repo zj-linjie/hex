@@ -77,6 +77,50 @@ pub(super) fn generate_single_model(
     unreachable!("generation loop returns on its second attempt")
 }
 
+/// Go always names a single model. Recheck the grant after service discovery
+/// and before every attempt, including a retry while the provider warms up.
+pub(super) fn go_request(
+    service: &Service,
+    prompt: &str,
+    started: Instant,
+    deadline: Duration,
+    cancelled: &AtomicBool,
+    authorized: impl Fn() -> bool,
+) -> Result<String> {
+    generate_single_model(
+        prompt,
+        Some(&super::go_model()),
+        started,
+        deadline,
+        cancelled,
+        |data, _, cancelled| {
+            if !authorized() {
+                return Err(eyre!("Model request authorization changed"));
+            }
+            let response = service.request(
+                "POST",
+                "/api/experimental/generate/text",
+                Some(data.as_bytes()),
+                None,
+                remaining_generation_deadline(started, deadline)?,
+                cancelled,
+            )?;
+            // The fallback reason reaches History and logs. Never copy a
+            // provider error body (which may echo the prompt) into it.
+            match serde_json::from_slice::<Response>(&response.body) {
+                Ok(reply @ Response::Success { .. }) if response.status == 200 => Ok(reply),
+                Ok(Response::Error { message }) if retryable_generation_error(&message, true) => {
+                    Ok(Response::Error {
+                        message: "Model unavailable: OpenCode Go".into(),
+                    })
+                }
+                _ if response.status != 200 => Err(eyre!("OpenCode Go HTTP {}", response.status)),
+                _ => Err(eyre!("OpenCode Go returned an invalid generation response")),
+            }
+        },
+    )
+}
+
 /// Posts to the newest generation route and falls back to the older name only
 /// when the server reports that route missing (a 404 that isn't OpenCode's
 /// own error). Every attempt shares one deadline.

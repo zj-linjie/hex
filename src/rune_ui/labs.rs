@@ -684,6 +684,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if cfg!(target_os = "macos") {
         rows.push(row(Feature::SkipShortDeepseek, None));
         rows.push(row(Feature::CompatibleRewrite, None));
+        rows.push(row(Feature::OpenCodeGo, None));
     }
     if caps.voice_assistant {
         rows.push(row(Feature::VoiceAssistant, Some(&VOICE_FILTER_ICON)));
@@ -1075,6 +1076,7 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::Meetings => "lab-meetings",
         Feature::VoiceFilter => "lab-voice-filter",
         Feature::VoiceAssistant => "lab-voice-assistant",
+        Feature::OpenCodeGo => "lab-opencode-go",
         Feature::CompatibleRewrite => "lab-compatible-rewrite",
         Feature::SkipShortDeepseek => "lab-skip-short-deepseek",
         Feature::Playground => "lab-playground",

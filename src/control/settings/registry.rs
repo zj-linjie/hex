@@ -822,6 +822,11 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: direct compatible text model rewriting (macOS)",
     ),
     key(
+        "labs.opencode_go",
+        Kind::Bool,
+        "Labs: use OpenCode Go DeepSeek V4.1 Flash Fast for compatible rewrites, voice prompts and hotword analysis (macOS)",
+    ),
+    key(
         "labs.skip_short_deepseek",
         Kind::Bool,
         "Labs: skip DeepSeek rewriting for dictations of at most 20 meaningful characters (macOS)",

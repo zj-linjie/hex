@@ -114,6 +114,7 @@ mod tests {
         let mut settings = AppSettings::default();
         settings.labs.translation = true;
         settings.labs.compatible_rewrite = false;
+        settings.labs.opencode_go = true;
         settings
             .dictation_processing
             .default_mode
