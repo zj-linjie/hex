@@ -606,6 +606,7 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         }
         drop(requests);
         local_api.shutdown();
+        crate::voice_assistant::shutdown();
         // The listener owns the transcription engine; joining it frees the
         // model after its last use.
         for (name, worker) in [("recognition", recognition), ("runtime", runtime)] {

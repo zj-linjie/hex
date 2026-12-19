@@ -817,6 +817,11 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: PandaDive for Voice Assistant (macOS)",
     ),
     key(
+        "labs.pandadive_window",
+        Kind::Bool,
+        "Labs: show the PandaDive panel automatically for right-Option voice tasks (macOS)",
+    ),
+    key(
         "voice_assistant.pandadive_model",
         Kind::Text,
         "PandaDive OpenCode Go model key",

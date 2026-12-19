@@ -16,25 +16,59 @@ Keep any existing reader identity there. The app has a separate bundle ID.
 The default ad hoc signature may require renewed macOS permissions on rebuild.
 Set `PANDADIVE_SIGN_IDENTITY` to use an existing signing identity.
 
-Hex starts the companion with `--hex-task` and submits one UTF-8 JSON object
-with `model`, `text` and optional `recent` (up to five `{"user","assistant"}`
-turns kept in Hex memory for five minutes) on stdin, terminated by a newline.
-Each subsequent `{"prompt":"…"}` line on stdout gets a `{"text":"…"}` line
-back on stdin. For the scoped NetEase tool the companion writes
-`{"netease":{…}}` and waits for `{"ok":bool,"result":"…"}` on stdin; Hex
-validates the action and title/artist and runs the local NetEase bridge.
+Hex starts the companion once with `--hex-session` and keeps the process and
+its floating panel alive while PandaDive is enabled. The pipe carries
+newline-delimited JSON frames with a protocol version and per-turn `id`:
+Hex sends `hello` (`protocol: 2`, expecting `ready`), then `turn` with
+`model`, `text` and optional `recent` (up to five `{"user","assistant"}` turns
+kept in Hex memory for five minutes). The companion answers with
+`prompt` frames (`id`, `seq`, `prompt`) and receives `prompt_result`
+(`text` or `error`); for the scoped NetEase tool it sends `netease`
+(`id`, `seq`, `arguments`) and receives `netease_result` (`ok`, `result`),
+while Hex validates the action and title/artist and runs the local NetEase
+bridge. A completed turn ends with `reply` (`reply`, `remember`) or
+`turn_error` (`cancelled`, `message`). Hex sends `popup` (`auto`: bool),
+`cancel` and `shutdown`; the companion also accepts `clear`; an outdated
+companion fails the version handshake with a message to rebuild it instead
+of falling back to one-shot mode.
 Hex pins the selected model for all calls to the registered OpenCode service.
 The companion never needs the service password or provider key.
-Success returns `{"reply":"…","remember":true|false}` on stdout; `remember` is
-false when any tool failed or was cancelled so Hex does not use the turn as
-context. Exit failure has no usable reply.
+`remember` is false when any tool failed or was cancelled so Hex does not use
+the turn as context.
 The adapter uses PandaDive's AppleToolbox and approval UI. It allows up to
-six tool calls. Only system_info, open_app and correctly matched NetEase
-playback controls run without approval. It does not use CLI harnesses, shell
-commands as model tools or the vision control loop. NetEase point-order search
-uses Accessibility plus ScreenCaptureKit/Vision OCR locally and is never sent
-to the model. The companion is a local development build and does not
-auto-update.
+six tool calls and seven prompt rounds per turn. Only system_info, open_app
+and correctly matched NetEase playback controls run without approval. It
+does not use CLI harnesses, shell commands as model tools or the vision
+control loop. NetEase point-order search uses Accessibility plus
+ScreenCaptureKit/Vision OCR locally and is never sent to the model.
+
+In `--hex-session` mode the panel is a read-only voice result card: the
+normal composer, provider picker, settings and microphone controls are hidden,
+while reply text, copy, tool cards and approvals stay available. After a turn
+finishes the companion does not exit and the panel remains on the desktop.
+Right-clicking the panel opens a context menu with 隐藏窗口, which only hides
+the window; the next turn (or the next needed approval) shows the same window
+again. Esc stops the running turn when one is active and otherwise hides the
+panel. The Hex runtime keeps the conversation archive, logs and settings
+untouched (its temporary defaults suite is discarded per process), and a
+turn timeout or protocol error terminates and rebuilds the companion on the
+next request without replaying the task. Whether a right-Option task reveals
+the panel automatically is controlled by the Labs card `PandaDive auto-show`
+(`labs.pandadive_window`, off by default): on, the turn start and reply show
+and reuse the panel; off, normal tasks stay hidden and only a needed approval
+reveals and focuses it. Turning the lab off hides a visible panel. The
+companion is a local development build and does not auto-update.
+To check the persistent panel's show, hide, suppressed reveal, auto-show and
+approval reveal behavior without driving the desktop, build the companion and
+run:
+
+```sh
+/private/tmp/hex-pandadive-build/PandaDive.app/Contents/MacOS/PandaDive \
+  --hex-session --hex-check-ui
+```
+
+It prints `PASS hex session panel show, hide, suppressed reveal, auto-show, approval reveal`
+and exits 0.
 The upstream license is included in Contents/Resources. See the
 [feature map](../../docs/features/voice-assistant.md) for setup and privacy.
 

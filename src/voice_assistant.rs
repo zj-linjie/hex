@@ -57,8 +57,8 @@ pub fn snapshot() -> Snapshot {
 mod runtime;
 
 #[cfg(target_os = "macos")]
-pub(crate) fn configure_pandadive(model: Option<String>) {
-    runtime::configure_pandadive(model)
+pub(crate) fn configure_pandadive(model: Option<String>, window: bool) {
+    runtime::configure_pandadive(model, window)
 }
 pub fn set_enabled(enabled: bool) {
     let mut changed = false;
@@ -76,9 +76,16 @@ pub fn set_enabled(enabled: bool) {
     #[cfg(target_os = "macos")]
     if changed {
         runtime::interrupt(runtime::Command::Enable(enabled));
+        if !enabled {
+            runtime::shutdown();
+        }
     }
     #[cfg(not(target_os = "macos"))]
     let _ = changed;
+}
+pub fn shutdown() {
+    #[cfg(target_os = "macos")]
+    runtime::shutdown();
 }
 pub fn set_playback(playback: bool) {
     let mut changed = false;

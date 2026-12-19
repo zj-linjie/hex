@@ -81,6 +81,32 @@ confirmation. System information includes the foreground app, appearance,
 time, battery and volume. The bridge excludes shell tools and
 vision-driven mouse and keyboard control.
 
+Hex starts one companion process with `--hex-session` on the first PandaDive
+turn and keeps it alive while PandaDive is enabled. The newline-delimited
+JSON protocol is versioned (protocol 2): it defines `hello`, `turn`,
+`popup`, `cancel`, `clear`, `shutdown`, prompt/NetEase results, and `ready`,
+`prompt`, `netease`, plus one final `reply` or `turn_error` per turn id. An
+outdated companion fails the handshake with a message to rebuild it instead
+of silently falling back to a one-shot process. The companion panel is a
+read-only voice result card in this mode (composer, provider picker, settings
+and microphone controls are hidden; reply text, copy, tool cards and
+approvals remain). Whether a right-Option task reveals the panel
+automatically is the Labs › PandaDive auto-show switch
+(`labs.pandadive_window`, off by default). On, the turn start and reply show
+and reuse the same panel, which stays on the desktop as a non-activating
+floating panel on every Space. Off, normal tasks run hidden and only a tool
+that needs approval reveals and focuses the panel; turning the switch off
+hides a panel already on screen. Right-clicking the panel opens a context
+menu with 隐藏窗口, which only hides the window: the running task and context
+continue, and the next turn while auto-show is on shows the same window
+again. Esc stops the active turn when one is running and otherwise hides the
+panel.
+The active turn and ids abort cleanly on cancellation; a 180-second timeout,
+companion crash or protocol error terminates and rebuilds the session on the
+next turn without replaying the task. Disabling PandaDive or Voice Assistant,
+changing the model, or quitting Hex clears the panel/context and stops the
+companion process, with stdin EOF as a fallback if Hex exits unexpectedly.
+
 Hex keeps a short-lived, memory-only context for the selected Go model: up to
 five completed user/assistant turns (`user` and `assistant` excerpts of at
 most 384 characters each, serialized cap 20 KiB), expiring after five minutes.
@@ -119,20 +145,27 @@ a click. A missing-app fixture returned a Chinese explanation. This check
 used the companion pipe directly and did not exercise the physical shortcut.
 
 1. Build the [companion](../../scripts/pandadive/README.md). The stock DMG
-   lacks the one-shot task entry point. Keep the original assistant identity.
+   lacks the `--hex-session` desktop-window entry point. Keep the original
+   assistant identity.
 2. Enable both Voice Assistant and PandaDive in Labs. Select a model in
    Voice Assistant, or set `voice_assistant.pandadive_model` to the exact
    `opencode-go/<id>` from the catalog. Opening the picker refreshes it.
    The selection is independent of dictation and meetings. Neither an empty
    selection nor an unavailable model falls back to another provider.
+   PandaDive auto-show (`labs.pandadive_window`) is a separate Labs switch,
+   off by default; turn it on to show the PandaDive panel during right-Option
+   tasks (off, tasks still run and approvals still appear when needed).
 3. Hold the assistant shortcut or use Start speaking. Hex passes the 16 kHz
    clip to the shared transcription engine. It sends the resulting text and
-   bounded recent turns to one local companion over stdin. OpenCode Go may
-   receive task text, recent turns, tool results and screen text from approved
-   OCR. The companion uses a fresh conversation and
-   skips its usual turn archive. External services can have separate retention.
-   The companion times out after 180 seconds. Cancellation discards late results
-   and stops the local process group, but cannot reverse completed actions.
+   bounded recent turns to the resident companion over stdin; the companion
+   shows the turn in its persistent panel. OpenCode Go may receive task text,
+   recent turns, tool results and screen text from approved OCR. The
+   companion uses a fresh conversation and skips its usual turn archive.
+   External services can have separate retention. The companion times out
+   after 180 seconds. Cancellation aborts the turn and discards late results
+   (killing the session only if it cannot acknowledge in time), and cannot
+   reverse completed actions. Right-click hides the panel; right-Option on
+   the next turn reveals the same process and window.
 4. The pane displays the original answer. With Play replies off, the task
    ends here. For speech, provision a **different device** on a dedicated
    Xiaozhi agent without external tools, select the desired voice and import
@@ -156,7 +189,12 @@ returned subtitles matched the answer and Opus decoded to non-silent PCM.
 Offline tests also cover the five-turn/300-second context boundary, the
 `remember` gate for failed turns, bounded task input, validated music
 commands and their outcome messages, and stale-generation cancellation before
-the bridge is called.
+the bridge is called. Persistent-session fixture tests cover reusing one
+companion process across consecutive turns and prompt relays, cancellation
+that keeps the process alive for the next turn, a timed-out turn that kills
+and rebuilds the session, and an outdated companion failing the version
+handshake. The companion's `--hex-session` protocol was also checked directly
+with a scripted driver (hello, two turns, cancel while waiting, shutdown).
 
 Live acceptance on 2026-12-19 used a separately signed test build of Hex
 (same designated requirement and team as the installed app, with a separate

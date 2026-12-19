@@ -236,6 +236,7 @@ define_features! {
     MeetingAudioSource => labs(meeting_audio_source), "meeting-audio-source", Meetings, Everyone, EVERY, 20261124, extra: ["labs.meeting_audio_source_choice"];
     ConfirmLongCancels => labs(confirm_long_cancels), "confirm-long-cancels", Dictation, Everyone, EVERY, 20261125;
     PandaDive => labs(pandadive), "pandadive", Dictation, Everyone, MACOS, 20261219, extra: ["voice_assistant.pandadive_model"];
+    PandaDiveWindow => labs(pandadive_window), "pandadive-window", Dictation, Everyone, MACOS, 20261220;
     VoiceAssistant => labs(voice_assistant), "voice-assistant", Dictation, Everyone, MACOS, 20261103, extra: ["voice_assistant.hotkey", "voice_assistant.playback"];
     CompatibleRewrite => labs(compatible_rewrite), "compatible-rewrite", Output, Everyone, MACOS, 20261106;
     OpenCodeGo => labs(opencode_go), "opencode-go", Output, Everyone, MACOS, 20261219;

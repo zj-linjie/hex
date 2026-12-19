@@ -36,15 +36,22 @@ static PLAYBACK_VERSION: AtomicU64 = AtomicU64::new(0);
 static PLAYER: Mutex<Option<Arc<rodio::Player>>> = Mutex::new(None);
 static TX: OnceLock<SyncSender<(u64, Command)>> = OnceLock::new();
 
-pub(super) fn configure_pandadive(model: Option<String>) {
+pub(super) fn configure_pandadive(model: Option<String>, window: bool) {
     let mut previous = pandadive::MODEL.lock().unwrap_or_else(|e| e.into_inner());
     if *previous != model {
         *previous = model;
+        drop(previous);
         context::clear();
         if snapshot().enabled {
             interrupt(Command::Reconnect);
         }
+        pandadive::shutdown();
     }
+    pandadive::set_window(window);
+}
+
+pub(super) fn shutdown() {
+    pandadive::shutdown();
 }
 enum SocketState {
     Idle,
@@ -317,6 +324,7 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
             deadline = None;
             reader = None;
             enabled = false;
+            pandadive::shutdown();
         }
         let version = PLAYBACK_VERSION.load(Ordering::SeqCst);
         if version != playback_version {
@@ -341,6 +349,8 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                         if !enabled || pandadive::model().is_some() {
                             if enabled {
                                 update(|s| s.status = Status::Ready);
+                            } else {
+                                pandadive::shutdown();
                             }
                             if let Some((ws, sid, _)) = &mut connection {
                                 best_effort_abort(ws, sid);
@@ -377,6 +387,9 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                         let panda = pandadive::model().is_some();
                         if panda {
                             connection = None;
+                        }
+                        if matches!(&command, Command::Reconnect) && !panda {
+                            pandadive::shutdown();
                         }
                         match command {
                             Command::Cancel => update(|s| {
@@ -436,7 +449,11 @@ fn worker(rx: mpsc::Receiver<(u64, Command)>) {
                                 Err(error) => {
                                     update(|s| {
                                         if generation == GENERATION.load(Ordering::SeqCst) {
-                                            s.status = Status::Error(error)
+                                            s.status = if error == "Cancelled" {
+                                                Status::Cancelled
+                                            } else {
+                                                Status::Error(error)
+                                            };
                                         }
                                     });
                                     continue;

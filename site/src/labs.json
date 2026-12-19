@@ -1026,6 +1026,17 @@
       "title": "PandaDive"
     },
     {
+      "added": "2026-12-20",
+      "group": "dictation",
+      "groupTitle": "Dictation",
+      "id": "pandadive-window",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Show the PandaDive panel automatically for voice tasks",
+      "title": "PandaDive auto-show"
+    },
+    {
       "added": "2026-11-03",
       "group": "dictation",
       "groupTitle": "Dictation",

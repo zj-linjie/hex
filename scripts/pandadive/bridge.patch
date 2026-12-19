@@ -1,5 +1,5 @@
 diff --git a/native/AppleTools.swift b/native/AppleTools.swift
-index c2e9903..018829b 100644
+index c2e9903..63b9eba 100644
 --- a/native/AppleTools.swift
 +++ b/native/AppleTools.swift
 @@ -187,7 +187,7 @@ final class AppleToolbox {
@@ -7,15 +7,15 @@ index c2e9903..018829b 100644
              guard let spec else { throw AppleToolError("Unknown tool: \(name)") }
              let values = try spec.validate(args)
 -            if spec.confirm {
-+            if spec.confirm || (CommandLine.arguments.dropFirst().first == "--hex-task" && !["system_info", "open_app"].contains(name)) {
++            if spec.confirm || (HexCompanion.active && !["system_info", "open_app"].contains(name)) {
                  event.status = .needsConfirmation
                  if name == "calendar_create_event" { event.card = await calendarPreview(values) }
                  onEvent(event)
 @@ -507,6 +507,22 @@ private final class NativeServices {
-
+ 
      private func openApp(_ name: String) async throws -> ToolOutput {
          let workspace = NSWorkspace.shared
-+        if CommandLine.arguments.dropFirst().first == "--hex-task" {
++        if HexCompanion.active {
 +            let matches = InstalledApps.matches(name)
 +            guard let app = matches.first else {
 +                throw AppleToolError("没有找到「\(name)」，请确认应用已安装或换用完整名称。")
@@ -35,10 +35,18 @@ index c2e9903..018829b 100644
          let roots = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
                       "/System/Library/CoreServices", NSHomeDirectory() + "/Applications"]
 diff --git a/native/AssistantSession.swift b/native/AssistantSession.swift
-index d4e4fad..501584b 100644
+index d4e4fad..8c5b113 100644
 --- a/native/AssistantSession.swift
 +++ b/native/AssistantSession.swift
-@@ -98,7 +98,7 @@ final class AssistantSession {
+@@ -48,6 +48,7 @@ final class AssistantSession {
+ 
+     private func confirm(_ event: ToolCallEvent) async -> Bool {
+         guard active, !Task.isCancelled else { return false }
++        panel?.revealForApproval()
+         return await withTaskCancellationHandler {
+             await withCheckedContinuation { approvals[event.id] = $0 }
+         } onCancel: {
+@@ -98,7 +99,7 @@ final class AssistantSession {
              guard let self else { throw CancellationError() }
              return try await vision(goal)
          }, confirm: { [weak self] event in await self?.confirm(event) ?? false })
@@ -47,11 +55,11 @@ index d4e4fad..501584b 100644
              guard let self, active, let panel else { return }
              if let i = panel.events.firstIndex(where: { $0.id == event.id }) {
                  panel.events[i] = event
-@@ -106,6 +106,10 @@ final class AssistantSession {
+@@ -106,6 +107,10 @@ final class AssistantSession {
                  panel.events.append(event)
              }
          }
-+        if CommandLine.arguments.dropFirst().first == "--hex-task" {
++        if HexCompanion.active {
 +            return try await hexAnswer(request, toolbox: toolbox, record: record)
 +        }
 +        let listener = MCPServer(toolbox: toolbox, systemTools: tools, onEvent: record)
@@ -59,15 +67,27 @@ index d4e4fad..501584b 100644
          let attachment = try Self.attach(listener)
          // A failed or cancelled reply is marked so the model doesn't take it as an answer it gave.
 diff --git a/native/PandaDive.swift b/native/PandaDive.swift
-index 8952866..5ee61db 100644
+index 8952866..8cb4c95 100644
 --- a/native/PandaDive.swift
 +++ b/native/PandaDive.swift
-@@ -97,7 +97,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+@@ -27,6 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+     private var preferredAnchor: CGPoint?
+     private var lastFrame: CGRect?
+     private var layoutPending = false
++    private var hexHiddenByUser = false
++    private var hexAutoPopup = false
++    private var hexPlacementPending = HexCompanion.session
++    private var hexHost: HexHost?
++    private var hexContextMonitor: Any?
+ 
+     private static let snapshots = ["--snapshot", "--snapshot-settings", "--snapshot-harness",
+                                     "--snapshot-answer", "--snapshot-typing", "--snapshot-activity",
+@@ -97,7 +102,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
              }
              session.showSettings = snapshotHarness || snapshotLocal || args.contains("--snapshot-settings")
          } else {
 -            session = Session()
-+            if args.dropFirst().first == "--hex-task" {
++            if HexCompanion.session {
 +                let defaults = UserDefaults(suiteName: checkSuite)!
 +                session = Session(defaults: defaults, harnessDiscovery: HarnessDiscovery(searchDirectories: []), conversation: ConversationStore(directory:
 +                    FileManager.default.temporaryDirectory.appendingPathComponent(checkSuite)))
@@ -77,29 +97,161 @@ index 8952866..5ee61db 100644
          }
          NSApp.setActivationPolicy(.accessory)
          panel = FloatingPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-@@ -141,6 +147,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
-             self.session.close()
+@@ -125,7 +136,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+             guard let self, session.running, snapshot == nil else { return }
+             overlay.click(at: point)
+         }
+-        session.reveal = { [weak self] in self?.presentPanel() }
++        session.reveal = { [weak self] in
++            guard let self else { return }
++            if HexCompanion.session && (self.hexHiddenByUser || !self.hexAutoPopup) { return }
++            self.presentPanel()
++        }
++        session.revealForApproval = { [weak self] in
++            guard let self, HexCompanion.session else { return }
++            self.hexShowPanel(focus: true)
++        }
+         layout()
+         let menu = NSMenu()
+         let edit = NSMenu(title: "Edit")
+@@ -138,9 +157,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+             guard let self, event.keyCode == kVK_Escape, event.window == self.panel,
+                   self.session.presented else { return event }
+-            self.session.close()
++            if HexCompanion.session {
++                self.hexEscape()
++            } else {
++                self.session.close()
++            }
              return nil
          }
-+        if args.dropFirst().first == "--hex-task" {
++        if HexCompanion.session {
 +            let credits = NSMenu(title: "PandaDive")
 +            credits.addItem(withTitle: "PandaDive by AICodeKing", action: #selector(hexCredits), keyEquivalent: "").target = self
 +            menu.insertItem(withTitle: "PandaDive", action: nil, keyEquivalent: "", at: 0).submenu = credits
-+            Task { await runHexTask() }
++            if args.contains("--hex-check-ui") {
++                checkHexUI()
++            } else {
++                startHexSession()
++            }
 +            return
 +        }
          if !checking || args.contains("--self-test") || args.contains("--check-agent") { bindShortcut(register: !args.contains("--check-agent")) }
          if !checking {
              let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+@@ -227,8 +261,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         let location = preferredAnchor ?? NSEvent.mouseLocation
+         let screen = NSScreen.screens.first { $0.frame.contains(location) } ?? panel.screen ?? NSScreen.main
+         guard let bounds = screen?.visibleFrame else { return }
+-        let anchor = preferredAnchor ?? CGPoint(x: bounds.midX - session.width / 2 + 44,
+-                                                y: bounds.minY + bounds.height * 0.28)
++        let anchor: CGPoint
++        if let preferredAnchor {
++            anchor = preferredAnchor
++        } else if HexCompanion.session {
++            anchor = CGPoint(x: min(max(location.x, bounds.minX + 60), bounds.maxX - 60),
++                             y: min(max(location.y, bounds.minY + 60), bounds.maxY - 60))
++        } else {
++            anchor = CGPoint(x: bounds.midX - session.width / 2 + 44,
++                             y: bounds.minY + bounds.height * 0.28)
++        }
+         preferredAnchor = anchor
+         let (frame, below) = Self.placement(anchor: anchor,
+             size: CGSize(width: session.width, height: session.height), in: bounds)
+@@ -295,14 +337,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         guard !session.busy else { return }
+         presentPanel()
+     }
+-    private func presentPanel() {
++    private func presentPanel(focus: Bool = false) {
+         guard snapshot == nil else { return }
++        if HexCompanion.session && hexPlacementPending {
++            preferredAnchor = nil
++            hexPlacementPending = false
++        }
+         presentationEpoch += 1
+         layout()
+         panel.ignoresMouseEvents = false
+         if !panel.isVisible { panel.contentView?.layoutSubtreeIfNeeded() }
+-        panel.makeKeyAndOrderFront(nil)
+-        session.focus += 1
++        if HexCompanion.session && !focus {
++            panel.orderFrontRegardless()
++        } else {
++            panel.makeKeyAndOrderFront(nil)
++            session.focus += 1
++        }
+         guard !session.presented else { return }
+         withAnimation(animatePanel ? .spring(duration: 0.30, bounce: 0.04) : nil) {
+             session.presented = true
+@@ -362,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         overlay.update(nil, shortcut: session.shortcut, anchor: orbCenter)
+         if let handler { RemoveEventHandler(handler) }
+         if let escape { NSEvent.removeMonitor(escape) }
++        if let hexContextMonitor { NSEvent.removeMonitor(hexContextMonitor) }
+     }
+ 
+     // Exercise this app's Carbon handler in-process. No keys go to any other app.
 diff --git a/native/Panel.swift b/native/Panel.swift
-index af8aeed..66cfa97 100644
+index af8aeed..6085aff 100644
 --- a/native/Panel.swift
 +++ b/native/Panel.swift
-@@ -142,6 +142,7 @@ final class Session: ObservableObject {
-
+@@ -19,6 +19,7 @@ final class Session: ObservableObject {
+     var busy: Bool { running || listening }
+     var activityChanged: () -> Void = {}
+     var reveal: () -> Void = {}
++    var revealForApproval: () -> Void = {}
+     @Published var detail = ""
+     @Published var response = "" {
+         didSet { if response.isEmpty != oldValue.isEmpty { layoutChanged() } }
+@@ -142,6 +143,7 @@ final class Session: ObservableObject {
+ 
      /// Saves a finished turn. Chips are the tool calls shown with the answer.
      private func record(_ answer: String, _ status: ConversationTurn.Status) {
-+        if CommandLine.arguments.dropFirst().first == "--hex-task" { return }
++        if HexCompanion.active { return }
          let tools = events.map { $0.chipLabel + ($0.status == .succeeded ? " ✓" : $0.status == .failed ? " ✕" : "") }
          do {
              try conversation.append(mode: settings.mode.rawValue, user: submittedRequest, assistant: answer,
+@@ -1345,6 +1347,13 @@ struct DivePanel: View {
+         }.fixedSize()
+     }
+ 
++    private var hexRowLabel: String {
++        if state.running {
++            return state.detail.isEmpty ? "Working…" : state.detail
++        }
++        return "PandaDive"
++    }
++
+     private func row(width: CGFloat) -> some View {
+         let visible = state.presented
+         return HStack(spacing: 12) {
+@@ -1354,9 +1363,24 @@ struct DivePanel: View {
+                 .scaleEffect(visible || still ? 1 : 0.62)
+                 .zIndex(1)
+             HStack(spacing: 8) {
+-                editor
+-                GlassEffectContainer(spacing: 4) {
+-                    tools(compact: width < 456 || (state.editingRow && state.settings.mode != .harness))
++                if HexCompanion.session {
++                    Text(hexRowLabel)
++                        .font(.system(size: 15, weight: .medium))
++                        .foregroundStyle(DiveColor.secondary)
++                        .lineLimit(1)
++                        .truncationMode(.tail)
++                        .frame(maxWidth: .infinity, alignment: .leading)
++                        .padding(.horizontal, 6)
++                        .frame(height: 30)
++                        .accessibilityLabel(hexRowLabel)
++                    if state.running {
++                        ProgressView().controlSize(.small).padding(.trailing, 8)
++                    }
++                } else {
++                    editor
++                    GlassEffectContainer(spacing: 4) {
++                        tools(compact: width < 456 || (state.editingRow && state.settings.mode != .harness))
++                    }
+                 }
+             }
+             .padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 4)

@@ -60,11 +60,13 @@ pub(super) fn apply(settings: &AppSettings) {
         crate::voice_assistant::set_enabled(false);
     }
     #[cfg(target_os = "macos")]
-    crate::voice_assistant::configure_pandadive(
-        settings
-            .pandadive_enabled()
-            .then(|| settings.voice_assistant.pandadive_model.clone()),
-    );
+    {
+        let panda = settings.pandadive_enabled();
+        crate::voice_assistant::configure_pandadive(
+            panda.then(|| settings.voice_assistant.pandadive_model.clone()),
+            panda && settings.labs.pandadive_window,
+        );
+    }
     crate::voice_assistant::set_playback(settings.voice_assistant.playback);
     if enabled {
         crate::voice_assistant::set_enabled(true);

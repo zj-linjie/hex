@@ -110,6 +110,8 @@ pub struct LabsSettings {
     /// The voice assistant's opt-in switch (`Feature::VoiceAssistant`).
     pub voice_assistant: bool,
     pub pandadive: bool,
+    /// Show the PandaDive panel automatically for right-Option voice tasks (macOS).
+    pub pandadive_window: bool,
     pub compatible_rewrite: bool,
     pub opencode_go: bool,
     pub skip_short_deepseek: bool,
@@ -540,6 +542,7 @@ impl Default for LabsSettings {
             hotfix: false,
             voice_assistant: false,
             pandadive: false,
+            pandadive_window: false,
             compatible_rewrite: false,
             opencode_go: false,
             skip_short_deepseek: false,

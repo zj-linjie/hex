@@ -689,6 +689,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.voice_assistant {
         rows.push(row(Feature::VoiceAssistant, Some(&VOICE_FILTER_ICON)));
         rows.push(row(Feature::PandaDive, None));
+        rows.push(row(Feature::PandaDiveWindow, None));
     }
     if caps.fun && Feature::VoiceFilter.managed().is_some() {
         rows.push(row(Feature::VoiceFilter, Some(&VOICE_FILTER_ICON)));
@@ -1078,6 +1079,7 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::VoiceFilter => "lab-voice-filter",
         Feature::VoiceAssistant => "lab-voice-assistant",
         Feature::PandaDive => "lab-pandadive",
+        Feature::PandaDiveWindow => "lab-pandadive-window",
         Feature::OpenCodeGo => "lab-opencode-go",
         Feature::CompatibleRewrite => "lab-compatible-rewrite",
         Feature::SkipShortDeepseek => "lab-skip-short-deepseek",
