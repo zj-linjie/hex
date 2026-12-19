@@ -76,9 +76,38 @@ OpenCode Go account. Hex reads the registered OpenCode service catalog.
 Hex calls the same registered service for each model response and keeps
 credentials out of the companion. Listing a model does not establish access.
 PandaDive uses AppleToolbox and its approval UI for up to six calls. Only
-`system_info` and `open_app` run without confirmation. System information includes the foreground
-app, appearance, time, battery and volume. The bridge excludes shell tools
-and vision-driven mouse and keyboard control.
+`system_info`, `open_app` and a verified NetEase playback target run without
+confirmation. System information includes the foreground app, appearance,
+time, battery and volume. The bridge excludes shell tools and
+vision-driven mouse and keyboard control.
+
+Hex keeps a short-lived, memory-only context for the selected Go model: up to
+five completed user/assistant turns (`user` and `assistant` excerpts of at
+most 384 characters each, serialized cap 20 KiB), expiring after five minutes.
+Changing the model, disabling the assistant or PandaDive, or quitting clears
+it. Cancelled or failed turns and failed tool calls are not remembered; a
+repeated tool call inside a task returns the earlier result instead of running
+again. The companion receives recent turns only inside the current model
+prompt as untrusted reference context; it never replays old actions. Xiaozhi
+receives only this turn's final reply. The history is never written to
+dictation history, logs, or PandaDive's conversation archive.
+
+For NetEase Cloud Music, the companion exposes `netease_music` with actions
+`song`, `play`, `pause`, `next` and `previous`. Hex validates the bounded
+arguments and owns the macOS bridge; the model cannot pass coordinates, URLs
+or other apps. Playback controls use the running NetEase app's accessibility
+menu. Song search activates the NetEase window, drives its search box, reads
+the window locally with ScreenCaptureKit and Vision OCR, requires an exact
+normalized title match plus the requested artist (excluding cover/karaoke and
+live versions unless named), clicks the matching row, and verifies both the
+player bar and the playing state before reporting success. OCR text stays on
+the Mac and is not sent to the model. Song search needs Accessibility and
+Screen Recording permission; play, pause and next/previous need Accessibility.
+Missing app, missing permissions, missing match, ambiguous title, a changed
+window or unconfirmed playback return a Chinese explanation that Hex shows
+and can read aloud. Nothing is retried automatically, and volume and
+purchases are never changed. Other agency tools keep the existing approval
+policy.
 
 For each app launch, PandaDive matches the filename, bundle ID, display name
 and Chinese bundle names in the top level of /Applications, ~/Applications,
@@ -97,9 +126,10 @@ used the companion pipe directly and did not exercise the physical shortcut.
    The selection is independent of dictation and meetings. Neither an empty
    selection nor an unavailable model falls back to another provider.
 3. Hold the assistant shortcut or use Start speaking. Hex passes the 16 kHz
-   clip to the shared transcription engine. It sends the resulting text to
-   one local companion over stdin. OpenCode Go may receive task text, tool
-   results and screen text from approved OCR. The companion uses a fresh conversation and
+   clip to the shared transcription engine. It sends the resulting text and
+   bounded recent turns to one local companion over stdin. OpenCode Go may
+   receive task text, recent turns, tool results and screen text from approved
+   OCR. The companion uses a fresh conversation and
    skips its usual turn archive. External services can have separate retention.
    The companion times out after 180 seconds. Cancellation discards late results
    and stops the local process group, but cannot reverse completed actions.
@@ -123,7 +153,31 @@ catalog filtering, single-use text delivery, local process I/O and a mock
 WebSocket. The opt-in `live_reader_roundtrip` test took a synthetic Mandarin
 WAV through the local engine, Go, PandaDive and a dedicated reader. The
 returned subtitles matched the answer and Opus decoded to non-silent PCM.
-Physical shortcuts, approval clicks and speaker output require separate checks.
+Offline tests also cover the five-turn/300-second context boundary, the
+`remember` gate for failed turns, bounded task input, validated music
+commands and their outcome messages, and stale-generation cancellation before
+the bridge is called.
+
+Live acceptance on 2026-12-19 used a separately signed test build of Hex
+(same designated requirement and team as the installed app, with a separate
+support directory, so the installed `/Applications/Hex.app` was not replaced).
+Three synthesized 16 kHz Mandarin WAVs went through local Qwen3 ASR, the real
+DeepSeek V4.1 Flash Fast Go model, the companion pipe, real NetEase Cloud
+Music 3.1.15 and the dedicated Xiaozhi reader with playback enabled:
+
+| Spoken input | Local ASR | Displayed reply | Playback state observed |
+| --- | --- | --- | --- |
+| 打开网易云音乐。 | exact match | 已打开「网易云音乐」。 | NetEase running |
+| 用刚才那个播放器播放朴树的《平凡之路》。 | exact match | 网易云音乐正在播放朴树的《平凡之路》。 | bar shows 平凡之路 / 朴树; progress line advanced from 216 px to 226 px across 2.2 s; menu showed playing |
+| 暂停网易云音乐。 | exact match | 网易云音乐已暂停。 | menu showed paused; bar remained 平凡之路 / 朴树 |
+
+All three turns reached Speaking and finished with no reader or audio error.
+The generated companion run also verified that a request without a player in
+scope asks which player to use, while context-backed requests call
+`netease_music`. A previous live attempt hit a transient provider HTTP 502
+and was retried manually; the code itself never retries. Physical shortcut
+delivery, microphone capture, audible speaker output, approval clicks and
+installing this test build remain separately unverified.
 
 ## Sources and verification limits
 

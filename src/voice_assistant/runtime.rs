@@ -1,6 +1,8 @@
 use super::{Snapshot, Status, Turn, snapshot, update};
 mod codec;
 mod connection;
+mod context;
+mod music;
 use connection::open_session;
 mod heartbeat;
 mod pandadive;
@@ -38,6 +40,7 @@ pub(super) fn configure_pandadive(model: Option<String>) {
     let mut previous = pandadive::MODEL.lock().unwrap_or_else(|e| e.into_inner());
     if *previous != model {
         *previous = model;
+        context::clear();
         if snapshot().enabled {
             interrupt(Command::Reconnect);
         }
@@ -200,6 +203,9 @@ pub(super) fn playback_changed(enabled: bool) {
     }
 }
 pub(super) fn interrupt(command: Command) {
+    if matches!(&command, Command::Enable(false)) {
+        context::clear();
+    }
     update(|_| {
         GENERATION.fetch_add(1, Ordering::SeqCst);
     });

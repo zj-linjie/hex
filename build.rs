@@ -103,6 +103,9 @@ fn main() {
         None,
     );
     println!("cargo:rustc-link-arg=-Wl,-weak_framework,FoundationModels");
+    compile_swift_bridge("voice_assistant/runtime/netease", "HexNetEase", &[], None);
+    println!("cargo:rustc-link-lib=framework=Vision");
+    println!("cargo:rustc-link-lib=framework=ScreenCaptureKit");
     compile_swift_bridge("calendar", "HEXCalendarBridge", &[], None);
     println!("cargo:rustc-link-lib=framework=EventKit");
     compile_permission_guide();
@@ -378,7 +381,7 @@ fn compile_swift_bridge(
     let manifest_dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let output_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     let source = manifest_dir.join(format!("src/{name}.swift"));
-    let object = output_dir.join(format!("{name}.o"));
+    let object = output_dir.join(format!("{}.o", name.replace('/', "_")));
     let sdk = Command::new("xcrun")
         .args(["--sdk", "macosx", "--show-sdk-path"])
         .output()

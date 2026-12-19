@@ -17,15 +17,24 @@ The default ad hoc signature may require renewed macOS permissions on rebuild.
 Set `PANDADIVE_SIGN_IDENTITY` to use an existing signing identity.
 
 Hex starts the companion with `--hex-task` and submits one UTF-8 JSON object
-with `model` and `text` on stdin, terminated by a newline. Each subsequent
-`{"prompt":"…"}` line on stdout gets a `{"text":"…"}` line back on stdin.
+with `model`, `text` and optional `recent` (up to five `{"user","assistant"}`
+turns kept in Hex memory for five minutes) on stdin, terminated by a newline.
+Each subsequent `{"prompt":"…"}` line on stdout gets a `{"text":"…"}` line
+back on stdin. For the scoped NetEase tool the companion writes
+`{"netease":{…}}` and waits for `{"ok":bool,"result":"…"}` on stdin; Hex
+validates the action and title/artist and runs the local NetEase bridge.
 Hex pins the selected model for all calls to the registered OpenCode service.
 The companion never needs the service password or provider key.
-Success returns `{"reply":"…"}` on stdout. Exit failure has no usable reply.
+Success returns `{"reply":"…","remember":true|false}` on stdout; `remember` is
+false when any tool failed or was cancelled so Hex does not use the turn as
+context. Exit failure has no usable reply.
 The adapter uses PandaDive's AppleToolbox and approval UI. It allows up to
-six tool calls. Only system_info and open_app run without approval. It does not use
-CLI harnesses, shell commands as model tools or the vision control loop.
-The companion is a local development build and does not auto-update.
+six tool calls. Only system_info, open_app and correctly matched NetEase
+playback controls run without approval. It does not use CLI harnesses, shell
+commands as model tools or the vision control loop. NetEase point-order search
+uses Accessibility plus ScreenCaptureKit/Vision OCR locally and is never sent
+to the model. The companion is a local development build and does not
+auto-update.
 The upstream license is included in Contents/Resources. See the
 [feature map](../../docs/features/voice-assistant.md) for setup and privacy.
 
@@ -38,6 +47,16 @@ case, duplicate names, missing apps, and path rejection without launching apps.
 swiftc scripts/pandadive/InstalledApps{,Tests}.swift -o target/pandadive-app-tests
 target/pandadive-app-tests
 ```
+
+### Live NetEase pipe check
+
+The companion pipe was also checked with real Go model turns and a signed
+Hex test build against NetEase 3.1.15: open by Chinese name, context-backed
+song request and pause. The progression check observed the player bar and the
+playing/paused menu state without sending window images to a model. The
+temporary acceptance harness was removed after recording the evidence in the
+[feature map](../../docs/features/voice-assistant.md). Physical shortcut,
+microphone and speaker checks remain separate.
 
 ### Opt-in live check
 

@@ -38,14 +38,45 @@ fn current(generation: u64) -> Result<(), String> {
     }
 }
 
-fn execute(model: &str, text: &str, generation: u64) -> Result<String, String> {
-    let input =
-        serde_json::to_vec(&json!({"model":model,"text":text})).map_err(|_| "Invalid task")?;
+fn task_input(model: &str, text: &str, mut recent: Vec<Value>) -> Result<Vec<u8>, String> {
+    while !recent.is_empty()
+        && serde_json::to_vec(&recent)
+            .map_err(|_| "Invalid context")?
+            .len()
+            > 20000
+    {
+        recent.remove(0);
+    }
+    let input = serde_json::to_vec(&json!({"model":model,"text":text,"recent":recent}))
+        .map_err(|_| "Invalid task")?;
     if input.len() > 65536 {
         return Err("Task too long".into());
     }
+    Ok(input)
+}
+
+fn execute(model: &str, text: &str, generation: u64) -> Result<String, String> {
+    let recent = context::HISTORY
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .recent(Instant::now());
+    let input = task_input(model, text, recent)?;
     let path = directory()?.join("PandaDive.app/Contents/MacOS/PandaDive");
     exchange(&path, input, model, generation)
+}
+
+fn remember_reply(
+    history: &mut context::Context,
+    now: Instant,
+    frame: &Value,
+    request: &str,
+    reply: &str,
+) -> bool {
+    if frame["remember"] != true {
+        return false;
+    }
+    history.remember(now, request, reply);
+    true
 }
 fn exchange(path: &Path, input: Vec<u8>, key: &str, generation: u64) -> Result<String, String> {
     current(generation)?;
@@ -59,6 +90,10 @@ fn exchange(path: &Path, input: Vec<u8>, key: &str, generation: u64) -> Result<S
     };
     let cancelled = Arc::new(AtomicBool::new(false));
     let stop = cancelled.clone();
+    let request = serde_json::from_slice::<Value>(&input)
+        .ok()
+        .and_then(|v| v["text"].as_str().map(str::to_owned))
+        .unwrap_or_default();
     let mut child = crate::desktop::background_process::command(path)
         .arg("--hex-task")
         .process_group(0)
@@ -75,19 +110,35 @@ fn exchange(path: &Path, input: Vec<u8>, key: &str, generation: u64) -> Result<S
             stdin.write_all(&input)?;
             stdin.write_all(b"\n")?;
             let mut lines = BufReader::new(stdout);
-            for step in 0..=7 {
+            let mut prompts = 0u8;
+            let mut actions = 0u8;
+            loop {
                 let mut data = Vec::new();
                 (&mut lines).take(131073).read_until(b'\n', &mut data)?;
                 if data.is_empty() || data.len() > 131072 {
                     break;
                 }
                 let frame: Value = serde_json::from_slice(&data)?;
+                if let Some(command) = frame.get("netease") {
+                    if actions >= 6 || stop.load(Ordering::SeqCst) || current(generation).is_err() {
+                        break;
+                    }
+                    actions += 1;
+                    let result = music::perform(command, generation);
+                    writeln!(
+                        stdin,
+                        "{}",
+                        json!({"ok":result.is_ok(),"result":result.as_deref().unwrap_or_else(|e|e)})
+                    )?;
+                    continue;
+                }
                 let Some(prompt) = frame["prompt"].as_str() else {
                     return Ok(data);
                 };
-                if step == 7 || current(generation).is_err() || stop.load(Ordering::SeqCst) {
+                if prompts >= 7 || current(generation).is_err() || stop.load(Ordering::SeqCst) {
                     break;
                 }
+                prompts += 1;
                 let generated = generate_text_with(prompt, &model, Duration::from_secs(60), &stop)
                     .map_err(|_| std::io::Error::other("OpenCode Go unavailable"))?;
                 if generated.text.len() > 65536
@@ -117,7 +168,12 @@ fn exchange(path: &Path, input: Vec<u8>, key: &str, generation: u64) -> Result<S
                     .ok()
                     .and_then(Result::ok)
                     .ok_or("No PandaDive response")?;
-                return parse_reply(&data);
+                let reply = parse_reply(&data)?;
+                let frame: Value = serde_json::from_slice(&data).map_err(|_| "Invalid reply")?;
+                let mut history = context::HISTORY.lock().unwrap_or_else(|e| e.into_inner());
+                current(generation)?;
+                remember_reply(&mut history, Instant::now(), &frame, &request, &reply);
+                return Ok(reply);
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(40)),
             Err(_) => break Err("PandaDive state unknown"),
@@ -266,6 +322,54 @@ printf '%s' '{"reply":"exact output"}'
         for s in ["{}", r#"{"reply":" "}"#, "log"] {
             assert!(parse_reply(s.as_bytes()).is_err());
         }
+    }
+    #[test]
+    fn only_confirmed_replies_enter_context() {
+        let mut history = context::Context::default();
+        let now = Instant::now();
+        assert!(!remember_reply(
+            &mut history,
+            now,
+            &json!({"reply":"failed","remember":false}),
+            "打开网易云音乐",
+            "failed"
+        ));
+        assert!(history.recent(now).is_empty());
+        assert!(!remember_reply(
+            &mut history,
+            now,
+            &json!({"reply":"no flag"}),
+            "打开网易云音乐",
+            "no flag"
+        ));
+        assert!(history.recent(now).is_empty());
+        assert!(remember_reply(
+            &mut history,
+            now,
+            &json!({"reply":"已打开","remember":true}),
+            "打开网易云音乐",
+            "已打开"
+        ));
+        assert_eq!(
+            history.recent(now),
+            vec![json!({"user":"打开网易云音乐","assistant":"已打开"})]
+        );
+    }
+    #[test]
+    fn task_input_carries_bounded_recent_turns_only() {
+        let recent = (0..5)
+            .map(|i| json!({"user":format!("问题{i}"),"assistant":"答".repeat(384)}))
+            .collect();
+        let input = task_input("opencode-go/demo", "接下来", recent).unwrap();
+        let value: Value = serde_json::from_slice(&input).unwrap();
+        assert_eq!(value["model"], "opencode-go/demo");
+        assert_eq!(value["text"], "接下来");
+        assert_eq!(value["recent"].as_array().unwrap().len(), 5);
+        assert!(value.get("tools").is_none());
+        let oversized = vec![json!({"user":"长".repeat(30_000)})];
+        let trimmed = task_input("opencode-go/demo", "x", oversized).unwrap();
+        let value: Value = serde_json::from_slice(&trimmed).unwrap();
+        assert!(value["recent"].as_array().unwrap().is_empty());
     }
 }
 

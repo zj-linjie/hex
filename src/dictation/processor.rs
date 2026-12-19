@@ -2586,8 +2586,10 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn go_routes_compatible_rewrites_and_voice_prompts_without_direct_fallback() {
-        let mut labs = crate::app_settings::LabsSettings::default();
-        labs.opencode_go = true;
+        let mut labs = crate::app_settings::LabsSettings {
+            opencode_go: true,
+            ..Default::default()
+        };
         crate::labs::apply(&labs);
         let mut profile = Profile::new("Global", "Rewrite").ai_enabled(true);
         profile.compatible = Some(crate::app_settings::CompatibleRewriteSettings {
