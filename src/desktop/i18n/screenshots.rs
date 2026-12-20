@@ -94,7 +94,7 @@ pub(super) fn merged(
         ],
     };
 
-    let hotfix_column = match language {
+    let extra_column = match language {
         Language::French => 0,
         Language::Portuguese => 1,
         Language::Russian => 2,
@@ -108,7 +108,8 @@ pub(super) fn merged(
         .chain(
             super::hotfix::ADDITIONAL
                 .iter()
-                .map(|(key, values)| (*key, values[hotfix_column])),
+                .chain(super::pandadive::ADDITIONAL)
+                .map(|(key, values)| (*key, values[extra_column])),
         )
         .collect()
 }

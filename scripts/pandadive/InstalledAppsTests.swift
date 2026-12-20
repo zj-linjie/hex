@@ -31,7 +31,24 @@ enum InstalledAppsTests {
         for query in ["示例", "", "../DemoMusic", "不存在的应用"] {
             precondition(count(query) == 0, query)
         }
+        func catalog() -> [[String: Any]] {
+            InstalledApps.catalog(InstalledApps.scan([root.path]), running: ["test.local.DemoMusic"])
+        }
+        let apps = catalog()
+        precondition(apps.count == 1)
+        precondition(apps[0]["name"] as? String == "示例音乐")
+        precondition(apps[0]["unique"] as? Bool == true && apps[0]["running"] as? Bool == true)
+        precondition((apps[0]["aliases"] as? [String])?.contains("slyl") == true)
+        try fm.createDirectory(at: root.appendingPathComponent("Folder"), withIntermediateDirectories: true)
+        try fm.copyItem(at: root.appendingPathComponent("DemoMusic.app"), to: root.appendingPathComponent("Folder/Nested.app"))
+        precondition(catalog().count == 1)
         try fixture("Second")
+        precondition(catalog().count == 2 && catalog().allSatisfy { $0["unique"] as? Bool == false })
+        let entries = InstalledApps.scan([root.path])
+        let hidden = InstalledApps.Entry(url: entries[0].url, id: entries[0].id,
+                                         names: entries[0].names, display: entries[0].display, visible: false)
+        let filtered = InstalledApps.catalog([hidden, entries[1]], running: [])
+        precondition(filtered.count == 1 && filtered[0]["unique"] as? Bool == false)
         precondition(count("示例音乐") == 2)
         precondition(count("test.local.Second") == 1)
     }

@@ -77,6 +77,8 @@ pub(super) enum Pane {
     /// its Labs toggle is on).
     VoiceFilter,
     VoiceAssistant,
+    #[cfg(target_os = "macos")]
+    Pandadive,
     /// Labs › Translation (macOS): English → Simplified Chinese lookup.
     Translation,
     /// The dictation indicator's tuning scene (Playground only).
@@ -128,6 +130,8 @@ impl Pane {
                         .enabled_under(&ui.settings, crate::policy::Policy::current())
             }
             Pane::Transfers => caps.transfers && crate::transfers::enabled(&ui.settings),
+            #[cfg(target_os = "macos")]
+            Pane::Pandadive => caps.voice_assistant && ui.settings.pandadive_enabled(),
             Pane::Translation => {
                 caps.os == super::platform::Os::Macos && ui.settings.labs.translation
             }
@@ -151,6 +155,8 @@ impl Pane {
             Pane::Annotate => tr("Annotate"),
             Pane::VoiceFilter => tr("Voice Filter"),
             Pane::VoiceAssistant => tr("Voice Assistant"),
+            #[cfg(target_os = "macos")]
+            Pane::Pandadive => tr("PandaDive"),
             Pane::Translation => tr("Translation"),
             Pane::HudLab => "HUD Lab",
             Pane::Activity => tr("Activity"),
@@ -172,6 +178,8 @@ impl Pane {
             Pane::Annotate => "nav-annotate",
             Pane::VoiceFilter => "nav-voice-filter",
             Pane::VoiceAssistant => "nav-voice-assistant",
+            #[cfg(target_os = "macos")]
+            Pane::Pandadive => "nav-pandadive",
             Pane::Translation => "nav-translation",
             Pane::HudLab => "nav-hud-lab",
             Pane::Activity => "nav-activity",
@@ -193,6 +201,8 @@ impl Pane {
             Pane::Annotate => &SCRAWL_ICON,
             Pane::VoiceFilter => &VOICE_FILTER_ICON,
             Pane::VoiceAssistant => &VOICE_FILTER_ICON,
+            #[cfg(target_os = "macos")]
+            Pane::Pandadive => &icons::SPARKLES,
             Pane::Translation => &VOICE_FILTER_ICON,
             Pane::HudLab => &HUD_LAB_ICON,
             Pane::Activity => &ACTIVITY_ICON,
@@ -652,10 +662,55 @@ pub(super) fn leave_hidden_pane(ui: &mut Ui) -> bool {
         return false;
     }
     ui.pane = match ui.pane {
+        #[cfg(target_os = "macos")]
+        Pane::Pandadive => {
+            ui.catalog = Default::default();
+            Pane::VoiceAssistant
+        }
         Pane::Modes => Pane::Output,
         _ => Pane::General,
     };
     ui.close_modal();
     ui.open = None;
     true
+}
+
+impl Ui {
+    /// Switches panes at once: the new pane replaces the old without a fade,
+    /// already at rest (a grant's morph doesn't replay).
+    pub(super) fn select_pane(&mut self, pane: Pane, tx: &mut Tx) {
+        let labs = std::mem::take(&mut self.labs_open);
+        if self.pane == pane && !labs {
+            return;
+        }
+        tx.settle();
+        self.flush_drafts();
+        settings::cancel_capture(self);
+        self.open = None;
+        models::close(self);
+        self.close_dialogs();
+        self.output.prompt_copied = false;
+        if self.pane == Pane::HudLab {
+            self.ask(platform::PlatformRequest::EndHudDemo);
+        }
+        #[cfg(target_os = "macos")]
+        if self.pane == Pane::Pandadive {
+            self.catalog = Default::default();
+        }
+        self.pane = pane;
+        match pane {
+            Pane::History => self.history.reload(self.settings.labs.history_stats),
+            Pane::HudLab => self.ask(platform::PlatformRequest::ConfigureHud(self.platform.hud)),
+            #[cfg(hex_capture)]
+            Pane::Annotate => {
+                self.ask(platform::PlatformRequest::Scrawl(
+                    platform::ScrawlRequest::Refresh,
+                ));
+                if self.settings.labs.annotate_agent_install {
+                    self.agents.refresh();
+                }
+            }
+            _ => {}
+        }
+    }
 }

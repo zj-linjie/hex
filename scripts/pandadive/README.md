@@ -16,6 +16,16 @@ Keep any existing reader identity there. The app has a separate bundle ID.
 The default ad hoc signature may require renewed macOS permissions on rebuild.
 Set `PANDADIVE_SIGN_IDENTITY` to use an existing signing identity.
 
+The read-only catalog requires the bundled `Resources/HexCatalogVersion`
+marker (currently 2). Legacy builds can open their GUI for unrecognized
+arguments, so Hex checks this marker first. With the marker present,
+`--hex-capabilities` returns the session tool names including the conditional
+Apple Music tools, and `--hex-apps` returns the filtered local application
+inventory, running flags, unique-name resolution and Shortcuts availability.
+Each writes one JSON object to stdout and exits before AppKit starts the GUI.
+Do not log or share inventory output, which includes local bundle paths for
+icon loading. Neither flag starts the assistant.
+
 Hex starts the companion once with `--hex-session` and keeps the process and
 its floating panel alive while PandaDive is enabled. The pipe carries
 newline-delimited JSON frames with a protocol version and per-turn `id`:

@@ -14,6 +14,8 @@ git apply "$here/bridge.patch"
 cat "$here/HexTask.swift" >> native/PandaDive.swift
 app="$destination/PandaDive.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+# Older builds open the GUI for unknown arguments. Advertise safe probe support.
+printf '2' > "$app/Contents/Resources/HexCatalogVersion"
 cp LICENSE "$app/Contents/Resources/"
 cp -R native/Logos "$app/Contents/Resources/"
 cp native/Info.plist "$app/Contents/"

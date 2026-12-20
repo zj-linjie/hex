@@ -15,8 +15,20 @@ enum InstalledApps {
     static func matches(_ name: String, in directories: [String] = roots) -> [URL] {
         let query = key(name)
         guard !query.isEmpty, !query.contains("/") else { return [] }
+        return Array(Set(scan(directories).filter { $0.names.contains { key($0) == query } }.map(\.url)))
+    }
+
+    struct Entry {
+        let url: URL
+        let id: String
+        let names: [String]
+        let display: String
+        let visible: Bool
+    }
+
+    static func scan(_ directories: [String] = roots) -> [Entry] {
         let fm = FileManager.default
-        var matches = Set<URL>()
+        var entries = [Entry]()
         let keys = ["CFBundleDisplayName", "CFBundleName"]
         for directory in directories {
             let root = URL(fileURLWithPath: directory, isDirectory: true).resolvingSymlinksInPath()
@@ -29,18 +41,49 @@ enum InstalledApps {
                 if let id = bundle.bundleIdentifier { names.append(id) }
                 names += keys.compactMap { bundle.object(forInfoDictionaryKey: $0) as? String }
                 // A Mac running in English still needs Chinese names for spoken requests.
+                var chinese: String?
                 if let resources = bundle.resourceURL {
                     for language in bundle.localizations where language.lowercased().hasPrefix("zh") {
                         let file = resources.appendingPathComponent(language + ".lproj/InfoPlist.strings")
                         guard let data = try? Data(contentsOf: file),
                               let info = try? PropertyListSerialization.propertyList(from: data, format: nil)
                                 as? [String: Any] else { continue }
-                        names += keys.compactMap { info[$0] as? String }
+                        let localized = keys.compactMap { info[$0] as? String }
+                        names += localized
+                        if chinese == nil || language.lowercased().contains("hans") {
+                            chinese = localized.first
+                        }
                     }
                 }
-                if names.contains(where: { key($0) == query }) { matches.insert(url.resolvingSymlinksInPath()) }
+                let id = bundle.bundleIdentifier ?? ""
+                let finder = id == "com.apple.finder" && url.lastPathComponent == "Finder.app"
+                let visible = directory == roots.last ? finder :
+                    (bundle.object(forInfoDictionaryKey: "LSBackgroundOnly") as? NSNumber)?.boolValue != true
+                let display = chinese ?? names[1]
+                entries.append(Entry(url: url.resolvingSymlinksInPath(), id: id, names: names,
+                                     display: display.lowercased().hasSuffix(".app") ? String(display.dropLast(4)) : display,
+                                     visible: visible))
             }
         }
-        return Array(matches)
+        return entries
+    }
+
+    static func catalog(_ entries: [Entry], running: Set<String>) -> [[String: Any]] {
+        // Hidden CoreServices aliases still participate in actual resolution.
+        var index = [String: Set<URL>]()
+        for entry in entries {
+            for name in entry.names { index[key(name), default: []].insert(entry.url) }
+        }
+        var seen = Set<URL>()
+        return entries.sorted { $0.display.localizedStandardCompare($1.display) == .orderedAscending }
+            .compactMap { entry in
+                guard entry.visible, !entry.id.isEmpty, seen.insert(entry.url).inserted,
+                      !entry.display.contains("/"), !key(entry.display).isEmpty else { return nil }
+                let syllables = entry.display.applyingTransform(.mandarinToLatin, reverse: false)?
+                    .folding(options: .diacriticInsensitive, locale: nil).split(separator: " ") ?? []
+                let aliases = entry.names + [syllables.joined(), String(syllables.compactMap(\.first))]
+                return ["id": entry.id, "name": entry.display, "aliases": aliases, "path": entry.url.path,
+                        "running": running.contains(entry.id), "unique": index[key(entry.display)] == [entry.url]]
+            }
     }
 }

@@ -14,7 +14,7 @@ mod hud_height;
 pub(super) mod screenshots;
 mod signature;
 mod stop_phrase;
-mod store;
+pub(super) mod store;
 mod voice_prompt;
 mod yolo_mode;
 
@@ -61,6 +61,8 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         Pane::Annotate,
         Pane::VoiceFilter,
         Pane::VoiceAssistant,
+        #[cfg(target_os = "macos")]
+        Pane::Pandadive,
         Pane::Translation,
     ];
     #[cfg(not(hex_capture))]
@@ -68,6 +70,8 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         Pane::Meetings,
         Pane::VoiceFilter,
         Pane::VoiceAssistant,
+        #[cfg(target_os = "macos")]
+        Pane::Pandadive,
         Pane::Translation,
     ];
     panes.extend(optional.into_iter().filter(|pane| pane.shown(ui)));

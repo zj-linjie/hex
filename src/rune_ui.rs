@@ -59,6 +59,8 @@ mod notes_writer;
 mod onboarding;
 mod onboarding_kit;
 mod output;
+#[cfg(target_os = "macos")]
+mod pandadive;
 mod paste_access;
 #[cfg(all(hex_capture, target_os = "macos"))]
 pub(crate) mod paste_picker;
@@ -742,6 +744,8 @@ pub(crate) struct Ui {
     platform: platform::PlatformState,
     host: platform::PlatformHost,
     meetings: meetings::MeetingsPane,
+    #[cfg(target_os = "macos")]
+    catalog: pandadive::State,
     assistant: voice_assistant::AssistantPane,
     translation: translation::TranslationPane,
     activity: activity::ActivityPane,
@@ -882,6 +886,8 @@ impl Ui {
             platform: platform::PlatformState::new(platform::Capabilities::current()),
             host: platform::PlatformHost::Local(Default::default()),
             meetings: meetings::MeetingsPane::default(),
+            #[cfg(target_os = "macos")]
+            catalog: Default::default(),
             assistant: voice_assistant::AssistantPane::default(),
             translation: translation::TranslationPane::default(),
             activity: activity::ActivityPane::default(),
@@ -1236,40 +1242,6 @@ impl Ui {
         find_popover::close(self);
         self.close_modal();
     }
-
-    /// Switches panes at once: the new pane replaces the old without a fade,
-    /// already at rest (a grant's morph doesn't replay).
-    fn select_pane(&mut self, pane: Pane, tx: &mut Tx) {
-        let labs = std::mem::take(&mut self.labs_open);
-        if self.pane == pane && !labs {
-            return;
-        }
-        tx.settle();
-        self.flush_drafts();
-        settings::cancel_capture(self);
-        self.open = None;
-        models::close(self);
-        self.close_dialogs();
-        self.output.prompt_copied = false;
-        if self.pane == Pane::HudLab {
-            self.ask(platform::PlatformRequest::EndHudDemo);
-        }
-        self.pane = pane;
-        match pane {
-            Pane::History => self.history.reload(self.settings.labs.history_stats),
-            Pane::HudLab => self.ask(platform::PlatformRequest::ConfigureHud(self.platform.hud)),
-            #[cfg(hex_capture)]
-            Pane::Annotate => {
-                self.ask(platform::PlatformRequest::Scrawl(
-                    platform::ScrawlRequest::Refresh,
-                ));
-                if self.settings.labs.annotate_agent_install {
-                    self.agents.refresh();
-                }
-            }
-            _ => {}
-        }
-    }
 }
 
 /// Shortcut recording takes every key; Command-1 through 9 open the
@@ -1314,6 +1286,16 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
             ui.select_pane(pane, tx);
         }
         return pane.is_some();
+    }
+    #[cfg(target_os = "macos")]
+    if event.key == rune::Key::Escape
+        && ui.pane == Pane::Pandadive
+        && !ui.labs_open
+        && ui.modal.is_none()
+        && ui.open.is_none()
+        && ui.catalog.clear()
+    {
+        return true;
     }
     if event.key != rune::Key::Escape {
         return false;
@@ -1442,6 +1424,10 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     }
     changed |= ui.modes.poll(ui.live());
     changed |= modes::poll_chooser(ui);
+    #[cfg(target_os = "macos")]
+    {
+        changed |= pandadive::poll(ui);
+    }
     changed |= voice_assistant::poll(ui);
     changed |= translation::poll(ui, tx);
     changed |= transfers::poll(ui);
@@ -1571,6 +1557,8 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), scrawl::pane(ui, p, &mut layer)),
         Pane::VoiceFilter => (Vec::new(), fun::pane(ui, p)),
+        #[cfg(target_os = "macos")]
+        Pane::Pandadive => (Vec::new(), pandadive::pane(ui, p, cx, &mut layer)),
         Pane::VoiceAssistant => (Vec::new(), voice_assistant::pane(ui, p, &mut layer)),
         Pane::Translation => (Vec::new(), translation::pane(ui, p)),
         Pane::HudLab => hud_lab::pane(ui, p),
@@ -1602,6 +1590,8 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
                 Some(labs::search_field(ui, p))
             } else {
                 match ui.pane {
+                    #[cfg(target_os = "macos")]
+                    Pane::Pandadive => Some(pandadive::search(ui, p)),
                     Pane::Meetings => meetings::view_switch(ui, p),
                     #[cfg(hex_capture)]
                     Pane::Annotate => scrawl::view_switch(ui, p),
@@ -1654,6 +1644,10 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
 
 fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
     explainer::window_focused(ui, focused, tx);
+    #[cfg(target_os = "macos")]
+    if focused && ui.pane == Pane::Pandadive {
+        ui.catalog.refresh = true;
+    }
     if focused {
         ui.send(Request::Desktop(DesktopAction::WindowFocused));
     }

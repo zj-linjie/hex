@@ -32,6 +32,7 @@ mod middle_mouse;
 mod model_switch;
 pub(crate) mod numbers;
 mod onboarding;
+mod pandadive;
 mod portuguese;
 mod routing;
 mod russian;
@@ -410,6 +411,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(extras::TRANSLATIONS)
         .chain(transfers::TRANSLATIONS)
         .chain(hotfix::TRANSLATIONS)
+        .chain(pandadive::TRANSLATIONS)
         .chain(meetings::TRANSLATIONS)
         .chain(labs::TRANSLATIONS)
         .chain(meeting_audio_source::TRANSLATIONS)
@@ -728,6 +730,8 @@ mod tests {
         include_str!("../rune_ui/translation/mod.rs"),
         include_str!("../rune_ui/transfers/mod.rs"),
         include_str!("../rune_ui/hotfix/mod.rs"),
+        include_str!("../rune_ui/pandadive.rs"),
+        include_str!("../voice_assistant/catalog/mod.rs"),
         #[cfg(target_os = "macos")]
         include_str!("../transfers/macos.rs"),
         include_str!("../rune_ui/translation/content.rs"),

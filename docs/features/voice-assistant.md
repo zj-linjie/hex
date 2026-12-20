@@ -217,6 +217,37 @@ and was retried manually; the code itself never retries. Physical shortcut
 delivery, microphone capture, audible speaker output, approval clicks and
 installing this test build remain separately unverified.
 
+### PandaDive catalog
+
+With both Voice Assistant and PandaDive enabled and allowed on macOS, the
+sidebar shows PandaDive after Voice Assistant. Turning either lab off leaves
+the catalog. Quick picks covers opening apps, NetEase Music and Mac status.
+The other categories and search include registered approval-required actions.
+Apple Music commands must explicitly name Apple Music. Search accepts Chinese,
+initials, aliases, bundle IDs and tool names. Multiple terms must all match.
+Unavailable rows are folded until expanded or matched by a search. Only a
+copy button writes the example to the clipboard. No command runs from this page.
+
+The catalog uses the model list already in memory. A missing list is unknown.
+A missing selection or a known unavailable model links back to Voice Assistant.
+A listed model never implies that Go is reachable. The page makes no model or
+network request. Hex checks its own Accessibility and Screen Recording status
+for NetEase Music. Other processes' grants are unverified. A stopped NetEase
+Music app can still be opened by name, but playback requires a running app.
+
+Rebuild the [companion](../../scripts/pandadive/README.md) for catalog support.
+Hex checks the marker before invoking either short-lived probe. Tool names
+are cached by executable path, size and modification time. On entry and focus
+the app list is refreshed asynchronously from the same top-level bundle scan
+as app opening. CoreServices contributes only Finder to the list. Aliases of
+hidden bundles still count toward ambiguity. Search, status and results stay
+in memory. These checks do not start a voice session or request permissions.
+
+The scenes `mac-pandadive-catalog`, `mac-pandadive-catalog-filtered` and
+`mac-pandadive-catalog-unavailable` use fixtures. Run `scripts/check pandadive`
+for sidebar, search, copy-request, prerequisites and probe tests. They do
+not prove physical shortcut handling, OS clipboard delivery or live approvals.
+
 ## Sources and verification limits
 
 - Settings and gates: `app_settings`, `labs`, `control/settings`.

@@ -122,7 +122,7 @@ impl Models {
         matches!(self.state, ModelCatalogState::Loaded(_))
     }
 
-    fn catalog(&self) -> Option<&ModelCatalog> {
+    pub(super) fn catalog(&self) -> Option<&ModelCatalog> {
         match &self.state {
             ModelCatalogState::Loaded(catalog) => Some(catalog),
             _ => None,

@@ -193,6 +193,16 @@ index 8952866..8cb4c95 100644
      }
  
      // Exercise this app's Carbon handler in-process. No keys go to any other app.
+@@ -762,6 +813,9 @@ enum PandaDive {
+ enum PandaDive {
+     @MainActor static func main() {
+         let args = CommandLine.arguments
++        if args.count == 2 && ["--hex-capabilities", "--hex-apps"].contains(args[1]) {
++            exit(HexCompanion.catalog(args[1]))
++        }
+         if args.dropFirst().first == "--mcp-stdio" {
+             guard args.count == 3 else { exit(64) }
+             exit(MCPRelay.run(socketPath: args[2],
 diff --git a/native/Panel.swift b/native/Panel.swift
 index af8aeed..6085aff 100644
 --- a/native/Panel.swift

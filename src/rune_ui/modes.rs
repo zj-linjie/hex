@@ -377,7 +377,7 @@ impl ModesPane {
 
     /// The decoded icon for a catalog path, requesting it when first shown.
     /// None while it loads, when it has none, or without a cache.
-    fn icon(&self, path: &Path) -> Option<rune::Pixels> {
+    pub(super) fn icon(&self, path: &Path) -> Option<rune::Pixels> {
         let mut icons = self.icons.borrow_mut();
         if !icons.contains_key(path) {
             let cache = self.icon_cache.as_ref()?;

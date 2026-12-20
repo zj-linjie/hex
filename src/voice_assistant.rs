@@ -1,4 +1,6 @@
 //! Xiaozhi assistant: explicit opt-in, one bounded in-memory conversation.
+#[cfg(target_os = "macos")]
+pub(crate) mod catalog;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 

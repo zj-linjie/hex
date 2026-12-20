@@ -318,33 +318,54 @@ fn chips(ui: &Ui, p: Paint, rows: &[Row], width: f32, layer: &mut Vec<El>) -> El
     if hidden.is_empty() {
         return bar;
     }
-    const MENU: OpenMenu = OpenMenu::Pick("labs-more");
-    let open = ui.open == Some(MENU);
+    bar.child(more_menu(
+        ui,
+        p,
+        layer,
+        "labs-more",
+        hidden
+            .into_iter()
+            .map(|(group, count)| (group, group::name(group), count)),
+        |ui, group| ui.lab_store.group = Some(group),
+    ))
+}
+
+pub(in crate::rune_ui) fn more_menu<G: Copy + 'static>(
+    ui: &Ui,
+    p: Paint,
+    layer: &mut Vec<El>,
+    key: &'static str,
+    hidden: impl Iterator<Item = (G, &'static str, usize)>,
+    choose: fn(&mut Ui, G),
+) -> El {
+    let more = format!("{}…", tr("More"));
+    let pick = OpenMenu::Pick(key);
+    let open = ui.open == Some(pick);
     let trigger = chip_frame(p, false)
         .key("chip-more")
         .role("button")
         .label(&more)
         .expanded(open)
         .child(text(more).key("label").font(p.k.ty.ui).color(p.muted()))
-        .on_press(|ui: &mut Ui| toggle_menu(ui, MENU));
-    let mut menu = Menu::new("labs-more")
+        .on_press(move |ui: &mut Ui| toggle_menu(ui, pick));
+    let mut menu = Menu::new(key)
         .trigger(trigger)
         .placement(Placement::BottomEnd)
         .gutter(4.0)
         .open(open)
         .on_close(|ui: &mut Ui| ui.open = None);
-    for (group, count) in hidden {
+    for (group, label, count) in hidden {
         menu = menu.item(
-            MenuItem::new(group::name(group))
+            MenuItem::new(label)
                 .shortcut(count.to_string())
                 .on_select_tx(move |ui: &mut Ui, tx| {
                     tx.settle();
                     ui.open = None;
-                    ui.lab_store.group = Some(group);
+                    choose(ui, group);
                 }),
         );
     }
-    bar.child(menu.build(p.k, layer))
+    menu.build(p.k, layer)
 }
 
 fn chip(
@@ -377,7 +398,7 @@ fn chip(
         })
 }
 
-fn chip_frame(p: Paint, selected: bool) -> El {
+pub(in crate::rune_ui) fn chip_frame(p: Paint, selected: bool) -> El {
     let c = &p.k.c;
     let chip = row()
         .h(26.0)

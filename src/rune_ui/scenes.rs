@@ -910,6 +910,21 @@ pub(super) const SCENES: &[Scene] = &[
             turns: vec![],
         });
     }),
+    #[cfg(target_os = "macos")]
+    ("mac-pandadive-catalog", |ui| {
+        *ui = mac_fixture();
+        super::pandadive::fixture(ui, "", false);
+    }),
+    #[cfg(target_os = "macos")]
+    ("mac-pandadive-catalog-filtered", |ui| {
+        *ui = mac_fixture();
+        super::pandadive::fixture(ui, "网易云", false);
+    }),
+    #[cfg(target_os = "macos")]
+    ("mac-pandadive-catalog-unavailable", |ui| {
+        *ui = mac_fixture();
+        super::pandadive::fixture(ui, "", true);
+    }),
     ("mac-pandadive", |ui| {
         *ui = mac_fixture();
         ui.settings.labs.voice_assistant = true;

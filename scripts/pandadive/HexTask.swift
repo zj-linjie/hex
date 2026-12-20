@@ -4,6 +4,25 @@ enum HexCompanion {
     static let protocolVersion = 2
     static let session = CommandLine.arguments.dropFirst().first == "--hex-session"
     static let active = session
+
+    static func offered(_ name: String, for request: String) -> Bool {
+        name != "computer_use" && (!name.hasPrefix("music_") || request.localizedCaseInsensitiveContains("Apple Music"))
+    }
+
+    @MainActor static func catalog(_ flag: String) -> Int32 {
+        var result: [String: Any] = ["version": protocolVersion]
+        if flag == "--hex-capabilities" {
+            let specs = AppleToolbox(native: { _, _ in throw CancellationError() }).specs
+            result["tools"] = specs.map(\.name).filter { offered($0, for: "Apple Music") } + ["netease_music"]
+        } else {
+            let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+            result["apps"] = InstalledApps.catalog(InstalledApps.scan(), running: running)
+            result["shortcuts"] = FileManager.default.isExecutableFile(atPath: "/usr/bin/shortcuts")
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: result) else { return 1 }
+        FileHandle.standardOutput.write(data)
+        return 0
+    }
 }
 
 @MainActor private enum HexTurn {
@@ -421,7 +440,7 @@ func hexAnswer(_ request: String, toolbox: AppleToolbox,
     typealias Object = [String: Any]
     guard let host = HexHost.current else { throw CancellationError() }
     let tools = toolbox.specs.filter {
-        $0.name != "computer_use" && (!$0.name.hasPrefix("music_") || request.localizedCaseInsensitiveContains("Apple Music"))
+        HexCompanion.offered($0.name, for: request)
     }
     var specs: [Object] = tools.map { ["name": $0.name, "description": $0.description, "arguments": $0.inputSchema] }
     specs.append(["name": "netease_music", "description": "网易云音乐专用点歌与播放控制。点歌必须提供原始歌名 title，有歌手则填 artist。", "arguments": ["action": "song|play|pause|next|previous", "title": "string", "artist": "string"]])

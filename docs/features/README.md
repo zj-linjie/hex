@@ -36,7 +36,8 @@ dictation stays on its own shortcut. The separate PandaDive lab switches
 the assistant to local transcription, a selected OpenCode Go model in a
 PandaDive companion, and optional Xiaozhi readback of the answer; the
 separate PandaDive auto-show switch controls whether its desktop panel opens
-for right-Option tasks.
+for right-Option tasks. With both assistant labs enabled, the PandaDive sidebar
+page lists local commands and lets you copy examples.
 [Translation](translation.md) is the personal fork's macOS Labs opt-in
 (Output, off by default): English → Simplified Chinese lookup with dictionary
 phonetics, local speech, a pane, and Control-Option-T for an independent
