@@ -42,17 +42,17 @@ enum InstalledApps {
                 names += keys.compactMap { bundle.object(forInfoDictionaryKey: $0) as? String }
                 // A Mac running in English still needs Chinese names for spoken requests.
                 var chinese: String?
-                if let resources = bundle.resourceURL {
-                    for language in bundle.localizations where language.lowercased().hasPrefix("zh") {
-                        let file = resources.appendingPathComponent(language + ".lproj/InfoPlist.strings")
-                        guard let data = try? Data(contentsOf: file),
-                              let info = try? PropertyListSerialization.propertyList(from: data, format: nil)
-                                as? [String: Any] else { continue }
-                        let localized = keys.compactMap { info[$0] as? String }
-                        names += localized
-                        if chinese == nil || language.lowercased().contains("hans") {
-                            chinese = localized.first
-                        }
+                // Bundle reads both InfoPlist.strings and system apps' InfoPlist.loctable.
+                for language in bundle.localizations where language.lowercased().hasPrefix("zh") {
+                    let locale = Locale.Language(identifier: language)
+                    let localized = keys.compactMap { key -> String? in
+                        let value = bundle.localizedString(forKey: key, value: nil, table: "InfoPlist",
+                                                           localizations: [locale])
+                        return value == key || value.isEmpty ? nil : value
+                    }
+                    names += localized
+                    if let first = localized.first, chinese == nil || locale.script?.identifier == "Hans" {
+                        chinese = first
                     }
                 }
                 let id = bundle.bundleIdentifier ?? ""

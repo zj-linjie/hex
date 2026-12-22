@@ -145,6 +145,10 @@ policy.
 For each app launch, PandaDive matches the filename, bundle ID, display name
 and Chinese bundle names in the top level of /Applications, ~/Applications,
 the system Applications and Utilities directories, and CoreServices.
+Bundle localization reads both traditional `InfoPlist.strings` files and
+`InfoPlist.loctable` resources. The local `InstalledAppsTests` check resolves
+Notes by its English, simplified Chinese and traditional Chinese names on
+systems with that resource, without opening the app.
 The list stays on the Mac. A missing or ambiguous name stops the launch.
 Hex displays the failure as a reply and can read it aloud when playback is on.
 A live Go request opened a previously stopped app by its Chinese name without

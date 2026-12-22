@@ -5,6 +5,16 @@ import Foundation
 enum InstalledAppsTests {
     static func main() throws {
         let fm = FileManager.default
+        // macOS 26 ships these names in InfoPlist.loctable, even on English systems.
+        let notes = URL(fileURLWithPath: "/System/Applications/Notes.app", isDirectory: true)
+        if fm.fileExists(atPath: notes.appendingPathComponent("Contents/Resources/InfoPlist.loctable").path) {
+            let system = [notes.deletingLastPathComponent().path]
+            for query in ["备忘录", "備忘錄", "Notes", "com.apple.Notes"] {
+                precondition(InstalledApps.matches(query, in: system) == [notes], query)
+            }
+            let entry = InstalledApps.scan(system).first { $0.url == notes }
+            precondition(entry?.display == "备忘录")
+        }
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: root) }
         func fixture(_ name: String) throws {
