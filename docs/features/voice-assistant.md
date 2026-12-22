@@ -81,6 +81,13 @@ confirmation. System information includes the foreground app, appearance,
 time, battery and volume. The bridge excludes shell tools and
 vision-driven mouse and keyboard control.
 
+When OpenCode reports `ECONNRESET:` for a Go generation, Hex retries that
+same prompt and model once after 1.5 seconds within the original deadline.
+Cancellation interrupts the wait. This shares the startup retry budget and
+never restarts the companion turn or repeats a tool action. The reset log
+records only the error category and retry flag. The `go_reset` tests cover
+recovery and a second reset. They do not exercise a physical shortcut.
+
 Hex starts one companion process with `--hex-session` on the first PandaDive
 turn and keeps it alive while PandaDive is enabled. The newline-delimited
 JSON protocol is versioned (protocol 2): it defines `hello`, `turn`,
@@ -131,7 +138,7 @@ the Mac and is not sent to the model. Song search needs Accessibility and
 Screen Recording permission; play, pause and next/previous need Accessibility.
 Missing app, missing permissions, missing match, ambiguous title, a changed
 window or unconfirmed playback return a Chinese explanation that Hex shows
-and can read aloud. Nothing is retried automatically, and volume and
+and can read aloud. Playback actions are never retried automatically, and volume and
 purchases are never changed. Other agency tools keep the existing approval
 policy.
 

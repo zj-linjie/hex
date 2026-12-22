@@ -725,6 +725,11 @@ subscription billing or live microphone behavior.
 
 ### OpenCode Rewrite Models
 
+For an explicitly selected OpenCode Go model on the standard generation
+route, a reported `ECONNRESET:` shares the one startup retry within the
+original deadline. The automatic ranking and compatible text processing
+routes are unchanged.
+
 A dictation's OpenCode rewrite or voice prompt with no chosen model walks Hex's
 ranked fast models: the list is cached per service, any one failing drops the
 cache (the next request reads OpenCode's catalog again), and when every ranked

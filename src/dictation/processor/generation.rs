@@ -63,6 +63,21 @@ pub(super) fn generate_single_model(
         let remaining = remaining_generation_deadline(started, deadline)?;
         match post(&data, remaining, cancelled)? {
             Response::Success { data } => return Ok(data.text),
+            // OpenCode may report a reset on its upstream Go connection.
+            // Retry only this stateless generation, never the caller's tool loop.
+            Response::Error { message }
+                if model.is_some_and(|m| m.provider == "opencode-go")
+                    && message.starts_with("ECONNRESET:") =>
+            {
+                tracing::warn!(
+                    retry = attempt == 0,
+                    "OpenCode Go connection reset (ECONNRESET)"
+                );
+                if attempt != 0 {
+                    return Err(eyre!("OpenCode Go connection reset (ECONNRESET)"));
+                }
+                wait_for_generation_retry(started, deadline, cancelled)?;
+            }
             Response::Error { message }
                 if attempt == 0 && retryable_generation_error(&message, model.is_some()) =>
             {
@@ -195,4 +210,62 @@ pub(super) fn wait_for_generation_retry(
         thread::sleep(Duration::from_millis(20));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn go_reset_retries_the_same_generation_once() {
+        let mut requests = Vec::new();
+        let result = generate_single_model(
+            "test",
+            Some(&super::super::go_model()),
+            Instant::now(),
+            Duration::from_secs(5),
+            &AtomicBool::new(false),
+            |body, remaining, _| {
+                requests.push((body.to_owned(), remaining));
+                if requests.len() == 1 {
+                    Ok(Response::Error {
+                        message: "ECONNRESET: upstream closed".into(),
+                    })
+                } else {
+                    Ok(Response::Success {
+                        data: ResponseData { text: "ok".into() },
+                    })
+                }
+            },
+        )
+        .unwrap();
+        assert_eq!(result, "ok");
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].0, requests[1].0);
+        assert!(requests[0].1 > requests[1].1);
+    }
+
+    #[test]
+    fn go_reset_stops_after_two_attempts_and_redacts_server_details() {
+        let mut attempts = 0;
+        let error = generate_single_model(
+            "test",
+            Some(&super::super::go_model()),
+            Instant::now(),
+            Duration::from_secs(5),
+            &AtomicBool::new(false),
+            |_, _, _| {
+                attempts += 1;
+                Ok(Response::Error {
+                    message: "ECONNRESET: private detail".into(),
+                })
+            },
+        )
+        .unwrap_err();
+        assert_eq!(attempts, 2);
+        assert_eq!(
+            error.to_string(),
+            "OpenCode Go connection reset (ECONNRESET)"
+        );
+    }
 }

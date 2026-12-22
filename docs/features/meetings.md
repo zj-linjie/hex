@@ -2622,7 +2622,9 @@ Final publication complete                               // meetings.notes
   -> OpenCode without a chosen model: every generation asks OpenCode's own
      default model, with no model field, so the transcript never reaches
      another provider; the ranked fast models stay for dictation rewrites and
-     voice prompts. With a chosen model, a failure is the notes error
+     voice prompts. For a chosen OpenCode Go model, an upstream
+     `ECONNRESET:` shares the single startup retry within the original
+     deadline. A final failure of the chosen model is the notes error
      (check: a_meeting_generation_posts_one_request_naming_no_model)
 
 Unavailable (not eligible / Apple Intelligence off / model not ready / macOS < 26)
