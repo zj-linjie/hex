@@ -37,6 +37,7 @@ pub(super) fn merged(
             super::meeting_mute::FRENCH,
             super::middle_mouse::FRENCH,
             super::model_switch::FRENCH,
+            super::cohere_v2::FRENCH,
             super::confirm_cancel::FRENCH,
         ],
         Language::Portuguese => &[
@@ -56,6 +57,7 @@ pub(super) fn merged(
             super::meeting_mute::PORTUGUESE,
             super::middle_mouse::PORTUGUESE,
             super::model_switch::PORTUGUESE,
+            super::cohere_v2::PORTUGUESE,
             super::confirm_cancel::PORTUGUESE,
         ],
         Language::Russian => &[
@@ -75,6 +77,7 @@ pub(super) fn merged(
             super::meeting_mute::RUSSIAN,
             super::middle_mouse::RUSSIAN,
             super::model_switch::RUSSIAN,
+            super::cohere_v2::RUSSIAN,
             super::confirm_cancel::RUSSIAN,
         ],
         Language::Hungarian => &[
@@ -94,6 +97,7 @@ pub(super) fn merged(
             super::meeting_mute::HUNGARIAN,
             super::middle_mouse::HUNGARIAN,
             super::model_switch::HUNGARIAN,
+            super::cohere_v2::HUNGARIAN,
             super::confirm_cancel::HUNGARIAN,
         ],
     };

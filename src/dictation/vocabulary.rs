@@ -304,6 +304,7 @@ pub(crate) fn bias_for(
         entries.iter().map(|entry| entry.term.clone()).collect(),
         transcribe_cpp::ParakeetVocabularyOptions {
             boost: Some(boost.nats()),
+            contextual_terms: Vec::new(),
             sounds_like,
         },
     ))

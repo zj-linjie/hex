@@ -427,6 +427,9 @@ Apple Speech is currently excluded from the desktop picker.
 ```ts
 General > Dictation > Speech model, then Language below it   // setup.language-select; every desktop root
 ├── Speech model -> Picker: Compare, then every model; never changes the language
+│   ├── All models includes Cohere Transcribe 2 and 2 Nano (local Q8_0, 14 languages,
+│   │   including Mandarin, plus Auto). Both use up to 35 s per chunk and take no
+│   │   vocabulary prompt. Qwen3-ASR 0.6B remains recommended for Mandarin.
 │   ├── Compare -> "Speech model for Japanese": three columns from the saved
 │   │   language's models, recommendations first; "{n} more models" -> every model
 │   ├── Every model -> the saved language's models, Your model files, then a fold
