@@ -18,7 +18,6 @@ impl Feature {
             Self::SkipShortDeepseek => "Skip DeepSeek for short dictations",
             Self::Translation => "Translation",
             Self::Hotfix => "Hotword corrections",
-            Self::Transfers => "Transfers",
             Self::Playground => "Playground",
             Self::LiveText => "Live text",
             Self::FasterLiveText => "Faster live text",
@@ -130,7 +129,6 @@ impl Feature {
                 "Look up English words and phrases in Simplified Chinese, with phonetics and speech"
             }
             Self::Hotfix => "Review vocabulary suggestions from retained dictation differences",
-            Self::Transfers => "Receive queued text, images, and files from Hex Mobile on this Mac",
             Self::Playground => "Browse scenes and stories in a window",
             Self::LiveText => {
                 "Show your words next to the small recording indicator (Dictation HUD) as you speak, before the text is pasted"

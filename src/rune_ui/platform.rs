@@ -36,7 +36,6 @@ pub(super) struct Capabilities {
     /// settings (beta, in Labs).
     pub(super) meetings: bool,
     pub(super) voice_assistant: bool,
-    pub(super) transfers: bool,
     pub(super) hotfix: bool,
     /// Calendar meeting reminders: the Calendar card under Meetings
     /// (macOS, EventKit).
@@ -79,7 +78,6 @@ impl Capabilities {
     pub(super) const LINUX: Self = Self {
         os: Os::Linux,
         voice_assistant: false,
-        transfers: false,
         hotfix: false,
         meetings: true,
         calendar: false,
@@ -101,7 +99,6 @@ impl Capabilities {
     pub(super) const MACOS: Self = Self {
         os: Os::Macos,
         voice_assistant: true,
-        transfers: true,
         hotfix: true,
         meetings: true,
         calendar: true,
@@ -123,7 +120,6 @@ impl Capabilities {
     pub(super) const WINDOWS: Self = Self {
         os: Os::Windows,
         voice_assistant: false,
-        transfers: false,
         hotfix: false,
         meetings: true,
         calendar: false,
@@ -922,10 +918,6 @@ const DIFFERENCES: &[(&str, Difference)] = &[
         Difference::Pending("Hotword analysis is scheduled by the macOS menu-bar runtime"),
     ),
     (
-        "transfers",
-        Difference::OsPattern("Hex Mobile uses the paired Mac iCloud Drive folder"),
-    ),
-    (
         "voice_assistant",
         Difference::Pending("Xiaozhi assistant input and playback are implemented on macOS"),
     ),
@@ -986,12 +978,11 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 18] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 17] {
         let Self {
             os: _,
             meetings,
             voice_assistant,
-            transfers,
             hotfix,
             calendar,
             permissions,
@@ -1011,7 +1002,6 @@ impl Capabilities {
         [
             ("meetings", meetings),
             ("voice_assistant", voice_assistant),
-            ("transfers", transfers),
             ("hotfix", hotfix),
             ("calendar", calendar),
             ("permissions", permissions),

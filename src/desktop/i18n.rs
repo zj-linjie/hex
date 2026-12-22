@@ -44,7 +44,6 @@ mod style;
 mod text_language;
 mod traditional_chinese;
 mod transcript_edits;
-mod transfers;
 mod voice_isolation;
 
 pub(crate) use clock::{clock_time, twelve_hour_clock};
@@ -411,7 +410,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .iter()
         .chain(backup_microphone::TRANSLATIONS)
         .chain(extras::TRANSLATIONS)
-        .chain(transfers::TRANSLATIONS)
         .chain(hotfix::TRANSLATIONS)
         .chain(pandadive::TRANSLATIONS)
         .chain(meetings::TRANSLATIONS)
@@ -731,12 +729,9 @@ mod tests {
         include_str!("../rune_ui/speech_model.rs"),
         include_str!("../rune_ui/vocabulary.rs"),
         include_str!("../rune_ui/translation/mod.rs"),
-        include_str!("../rune_ui/transfers/mod.rs"),
         include_str!("../rune_ui/hotfix/mod.rs"),
         include_str!("../rune_ui/pandadive.rs"),
         include_str!("../voice_assistant/catalog/mod.rs"),
-        #[cfg(target_os = "macos")]
-        include_str!("../transfers/macos.rs"),
         include_str!("../rune_ui/translation/content.rs"),
         include_str!("../rune_ui/translation/speech.rs"),
         include_str!("../rune_ui/translation/popup.rs"),

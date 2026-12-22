@@ -295,7 +295,6 @@ impl Feature {
             Self::Hotfix => {
                 "Analyze short differences from retained dictations with the model service configured in Output. Each manual send and the optional schedule require their own authorization. Review suggestions before they enter your shared vocabulary (macOS)"
             }
-            Self::Transfers => "Receive queued text, images, and files from Hex Mobile on this Mac",
             Self::Translation => {
                 "Look up English words and phrases in Simplified Chinese, with phonetics and speech (its own pane and window, macOS)"
             }

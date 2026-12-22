@@ -2,6 +2,7 @@
 
 ```ts
 Agent or terminal                                  // control.cli; every OS
+├── Protocol v5 retires Mobile transfer import. A v4 request gets version-mismatch.
 ├── One tree and protocol over the local API's POST /control on every OS;
 │   OS can't do it -> unsupported at runtime, exit 1
 ├── hex status [--json] -> Listener, capture, meeting, model, features,

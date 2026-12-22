@@ -24,15 +24,12 @@ mod found_choice;
 mod fun;
 mod general;
 mod history;
-#[cfg(target_os = "macos")]
-mod hotfix;
-mod transfers;
-#[cfg(target_os = "macos")]
-pub(crate) use transfers::imported as transfer_imported;
 #[cfg_attr(target_os = "linux", path = "rune_ui/linux_host.rs")]
 #[cfg_attr(target_os = "windows", path = "rune_ui/windows_host.rs")]
 #[cfg_attr(target_os = "macos", path = "rune_ui/macos_host.rs")]
 mod host;
+#[cfg(target_os = "macos")]
+mod hotfix;
 #[cfg(target_os = "macos")]
 mod hotkey_keys;
 mod hud_lab;
@@ -166,8 +163,6 @@ pub(crate) fn run_app(
     }
     let quit = app.handle();
     let window = app.handle();
-    #[cfg(target_os = "macos")]
-    crate::transfers::macos::install(window.clone());
     std::thread::Builder::new()
         .name("hex-window-requests".into())
         .spawn(move || {
@@ -374,8 +369,6 @@ fn build(init: impl FnOnce() -> Ui + 'static, playground: PlaygroundMode) -> run
         PlaygroundMode::Gated => playground::attach_gated(app),
     };
     let window = app.handle();
-    #[cfg(target_os = "macos")]
-    crate::transfers::macos::install(window.clone());
     // Nothing shown reads the handle, so this asks for no frame. The first
     // frame's poll ran without it, so the window's tick starts from here.
     window.update_if({
@@ -715,7 +708,6 @@ pub(crate) struct Ui {
     /// Labs › Transcribe dropped audio: the drop target, its queue, and the
     /// toast of the file running or the last one's outcome.
     drop: drop_transcribe::DropTranscribe,
-    transfers: transfers::TransfersPane,
     #[cfg(hex_capture)]
     captures: captures::CapturesPane,
     /// The Annotate pane's Agents section: coding agents' skill folders and
@@ -864,7 +856,6 @@ impl Ui {
             #[cfg(target_os = "macos")]
             hotfix: hotfix::PaneState::default(),
             drop: drop_transcribe::DropTranscribe::default(),
-            transfers: transfers::TransfersPane::default(),
             #[cfg(hex_capture)]
             captures: captures::CapturesPane::default(),
             #[cfg(hex_capture)]
@@ -1356,7 +1347,6 @@ fn local_meetings(ui: &mut Ui) -> bool {
 
 fn setup(ui: &mut Ui, waker: Waker) {
     ui.modes.waker = Some(waker.clone());
-    ui.transfers.cache = Some(rune::ImageCache::new(waker.clone()));
     ui.modes.icon_cache = Some(rune::ImageCache::new(waker.clone()));
     #[cfg(hex_capture)]
     ui.captures.set_cache(rune::ImageCache::new(waker.clone()));
@@ -1430,7 +1420,6 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     }
     changed |= voice_assistant::poll(ui);
     changed |= translation::poll(ui, tx);
-    changed |= transfers::poll(ui);
     changed |= model_import::poll(ui);
     changed |= meetings::poll_import(ui);
     changed |= meetings::audio_source::poll(ui, clock);
@@ -1555,7 +1544,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Pane::History => history::pane(ui, p, &mut layer),
         #[cfg(target_os = "macos")]
         Pane::Hotfix => hotfix::pane(ui, p),
-        Pane::Transfers => (Vec::new(), transfers::pane(ui, p)),
         Pane::Meetings => meetings::pane(ui, p, &mut layer),
         #[cfg(hex_capture)]
         Pane::Annotate => (Vec::new(), scrawl::pane(ui, p, &mut layer)),

@@ -1114,17 +1114,6 @@
       "title": "Hotword corrections"
     },
     {
-      "added": "2026-11-13",
-      "group": "history",
-      "groupTitle": "History",
-      "id": "transfers",
-      "oses": [
-        "macos"
-      ],
-      "summary": "Receive queued text, images, and files from Hex Mobile on this Mac",
-      "title": "Transfers"
-    },
-    {
       "added": "2026-11-25",
       "group": "shortcuts",
       "groupTitle": "Shortcuts",

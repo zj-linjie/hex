@@ -32,7 +32,7 @@ async function control(ctx: Ctx, command: Record<string, unknown>): Promise<Repl
   const response = await fetch(`http://127.0.0.1:${api.port}/control`, {
     method: "POST",
     headers: { authorization: `Bearer ${api.token}`, "content-type": "application/json" },
-    body: JSON.stringify({ version: 4, ...command }),
+    body: JSON.stringify({ version: 5, ...command }),
   })
   return (await response.json()) as Reply
 }

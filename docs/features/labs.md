@@ -52,7 +52,6 @@ Feature             Pane  Toggle (settings.json, hex settings)   On: what it doe
 ├── Meetings (beta) yes   meetings.enabled                       Meetings joins the sidebar: call detection, recording, transcripts
 ├── OpenCode Go         no  labs.opencode_go         (macOS)   use DeepSeek V4.1 Flash Fast for compatible rewrites, spoken instructions and authorized hotword analysis
 ├── Hotword corrections yes labs.hotfix              (macOS)   separately authorized analysis of History differences and shared Vocabulary review; see hotword-corrections.md
-├── Transfers       yes labs.transfers                 (macOS)   queued Hex Mobile text, images and files; local inbox immediately after History; see transfers.md
 ├── PandaDive      no  labs.pandadive                (macOS)   with Voice Assistant, shows the read-only catalog. Tasks need the companion and an OpenCode Go selection. See voice-assistant.md
 ├── PandaDive auto-show no labs.pandadive_window      (macOS)   automatically show the resident PandaDive panel for right-Option tasks; needs PandaDive; off by default, approvals still reveal it; see voice-assistant.md
 ├── Voice Assistant yes labs.voice_assistant          (macOS)   Xiaozhi official voice/reply audio and the existing MCP bridge; see voice-assistant.md

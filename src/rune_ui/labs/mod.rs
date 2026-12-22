@@ -53,9 +53,6 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
     if Pane::Hotfix.shown(ui) {
         panes.push(Pane::Hotfix);
     }
-    if Pane::Transfers.shown(ui) {
-        panes.push(Pane::Transfers);
-    }
     #[cfg(hex_capture)]
     let optional = [
         Pane::Meetings,
@@ -680,9 +677,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.hotfix {
         rows.push(row(Feature::Hotfix, Some(&VOICE_FILTER_ICON)));
     }
-    if caps.transfers {
-        rows.push(row(Feature::Transfers, Some(Pane::Transfers.icon())));
-    }
     if caps.meetings {
         rows.push(row(Feature::Meetings, Some(Pane::Meetings.icon())));
     }
@@ -1184,7 +1178,6 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::MiddleMouseDictation => "lab-middle-mouse-dictation",
         Feature::Translation => "lab-translation",
         Feature::Hotfix => "lab-hotfix",
-        Feature::Transfers => "lab-transfers",
     }
 }
 

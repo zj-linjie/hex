@@ -68,7 +68,6 @@ pub(super) enum Pane {
     History,
     #[cfg(target_os = "macos")]
     Hotfix,
-    Transfers,
     /// Annotate (Scrawl's captures inside Hex): past annotations (or captures
     /// when Labs › Screenshots is on) and its settings, switched in the header.
     #[cfg(hex_capture)]
@@ -96,7 +95,6 @@ impl Pane {
         Pane::Modes,
         Pane::Meetings,
         Pane::History,
-        Pane::Transfers,
         #[cfg(hex_capture)]
         Pane::Annotate,
         Pane::VoiceFilter,
@@ -129,7 +127,6 @@ impl Pane {
                     && crate::labs::Feature::Hotfix
                         .enabled_under(&ui.settings, crate::policy::Policy::current())
             }
-            Pane::Transfers => caps.transfers && crate::transfers::enabled(&ui.settings),
             #[cfg(target_os = "macos")]
             Pane::Pandadive => caps.voice_assistant && ui.settings.pandadive_enabled(),
             Pane::Translation => {
@@ -149,7 +146,6 @@ impl Pane {
             Pane::History => tr("History"),
             #[cfg(target_os = "macos")]
             Pane::Hotfix => tr("Hotword corrections"),
-            Pane::Transfers => tr("Transfers"),
             Pane::Meetings => tr("Meetings"),
             #[cfg(hex_capture)]
             Pane::Annotate => tr("Annotate"),
@@ -172,7 +168,6 @@ impl Pane {
             Pane::History => "nav-history",
             #[cfg(target_os = "macos")]
             Pane::Hotfix => "nav-hotfix",
-            Pane::Transfers => "nav-transfers",
             Pane::Meetings => "nav-meetings",
             #[cfg(hex_capture)]
             Pane::Annotate => "nav-annotate",
@@ -195,7 +190,6 @@ impl Pane {
             Pane::History => &HISTORY_ICON,
             #[cfg(target_os = "macos")]
             Pane::Hotfix => &VOICE_FILTER_ICON,
-            Pane::Transfers => &HISTORY_ICON,
             Pane::Meetings => &MEETINGS_ICON,
             #[cfg(hex_capture)]
             Pane::Annotate => &SCRAWL_ICON,

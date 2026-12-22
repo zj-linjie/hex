@@ -29,7 +29,7 @@ use crate::recognition::AssistantCaptureAction;
 
 /// The wire version of [`ControlRequest`] and [`ControlResponse`]. A change
 /// that breaks either shape increments it.
-pub const CONTROL_VERSION: u32 = 4;
+pub const CONTROL_VERSION: u32 = 5;
 
 /// What a capture command does. Commands are idempotent: starting while
 /// recording or stopping while idle changes nothing and succeeds.
@@ -207,10 +207,6 @@ pub enum ControlCommand {
         #[serde(default)]
         enabled: Option<bool>,
     },
-    /// Import a queued Mobile item through the Mac app.
-    TransfersImport {
-        dir: std::path::PathBuf,
-    },
     /// The shared vocabulary.
     VocabularyList,
     VocabularyAdd {
@@ -286,9 +282,6 @@ pub enum ControlReply {
     },
     Models {
         models: Vec<ModelInfo>,
-    },
-    TransferImport {
-        result: crate::transfers::ImportReply,
     },
     Vocabulary {
         entries: Vec<VocabularyEntry>,
@@ -491,7 +484,6 @@ impl ControlCommand {
                 ..
             } => PRINT_START_WAIT + Duration::from_secs(5),
             Self::Dictation { print: true, .. } => PRINT_WAIT + Duration::from_secs(5),
-            Self::TransfersImport { .. } => Duration::from_secs(120),
             _ => CONTROL_DEADLINE,
         }
     }
@@ -1254,7 +1246,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::from_str::<ControlRequest>(
-                r#"{"version":4,"command":"dictation","action":"stop"}"#
+                r#"{"version":5,"command":"dictation","action":"stop"}"#
             )
             .unwrap()
             .command,
@@ -1266,7 +1258,7 @@ mod tests {
         );
         assert_eq!(
             serde_json::from_str::<ControlRequest>(
-                r#"{"version":4,"command":"assistant","action":"start"}"#
+                r#"{"version":5,"command":"assistant","action":"start"}"#
             )
             .unwrap()
             .command,
@@ -1280,7 +1272,7 @@ mod tests {
     #[test]
     fn cancel_parses_and_takes_no_flags() {
         let cancel = serde_json::from_str::<ControlRequest>(
-            r#"{"version":4,"command":"dictation","action":"cancel"}"#,
+            r#"{"version":5,"command":"dictation","action":"cancel"}"#,
         )
         .unwrap();
         let ControlCommand::Dictation { action, .. } = cancel.command else {
@@ -1383,7 +1375,7 @@ mod tests {
             round_trip_request(command);
         }
         let request: ControlRequest =
-            serde_json::from_str(r#"{"version":4,"command":"vocabulary-add","term":"Rune"}"#)
+            serde_json::from_str(r#"{"version":5,"command":"vocabulary-add","term":"Rune"}"#)
                 .unwrap();
         assert_eq!(
             request.command,
@@ -1438,7 +1430,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            serde_json::json!({"version": 4, "command": "meeting-record", "title": "Standup"})
+            serde_json::json!({"version": 5, "command": "meeting-record", "title": "Standup"})
         );
         // A meeting delete names its id, and nothing else.
         let json = serde_json::to_value(ControlRequest::new(ControlCommand::MeetingDelete {
@@ -1447,16 +1439,16 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            serde_json::json!({"version": 4, "command": "meeting-delete",
+            serde_json::json!({"version": 5, "command": "meeting-delete",
                 "id": "1790000500000-1002"})
         );
         // Optional fields may be left out.
         let request: ControlRequest =
-            serde_json::from_str(r#"{"version":4,"command":"quit"}"#).unwrap();
+            serde_json::from_str(r#"{"version":5,"command":"quit"}"#).unwrap();
         assert_eq!(request.command, ControlCommand::Quit { force: false });
-        assert!(serde_json::from_str::<ControlRequest>(r#"{"version":4,"command":"x"}"#).is_err());
+        assert!(serde_json::from_str::<ControlRequest>(r#"{"version":5,"command":"x"}"#).is_err());
         let capture: ControlRequest =
-            serde_json::from_str(r#"{"version":4,"command":"scrawl-capture","action":"stop"}"#)
+            serde_json::from_str(r#"{"version":5,"command":"scrawl-capture","action":"stop"}"#)
                 .unwrap();
         assert_eq!(
             capture.command,
@@ -1465,7 +1457,7 @@ mod tests {
             }
         );
         let send: ControlRequest = serde_json::from_str(
-            r#"{"version":4,"command":"scrawl-capture-send","capture":"latest"}"#,
+            r#"{"version":5,"command":"scrawl-capture-send","capture":"latest"}"#,
         )
         .unwrap();
         assert_eq!(
@@ -1594,13 +1586,13 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            serde_json::json!({"version": 4, "status": "transcript", "text": "Ship it."})
+            serde_json::json!({"version": 5, "status": "transcript", "text": "Ship it."})
         );
         let json =
             serde_json::to_value(ControlResponse::from(ControlReply::error("busy", "x"))).unwrap();
         assert_eq!(
             json,
-            serde_json::json!({"version": 4, "status": "error", "code": "busy", "message": "x"})
+            serde_json::json!({"version": 5, "status": "error", "code": "busy", "message": "x"})
         );
     }
 

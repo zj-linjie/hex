@@ -244,7 +244,6 @@ define_features! {
     SkipShortDeepseek => labs(skip_short_deepseek), "skip-short-deepseek", Output, Everyone, MACOS, 20261108;
     Translation => labs(translation), "translation", Output, Everyone, MACOS, 20261109, extra: ["translation.hotkey"];
     Hotfix => labs(hotfix), "hotfix", History, Everyone, MACOS, 20261130;
-    Transfers => labs(transfers), "transfers", History, Everyone, MACOS, 20261113;
     MiddleMouseDictation => labs(middle_mouse_dictation), "middle-mouse-dictation", Shortcuts, Everyone, MACOS, 20261125;
 }
 
