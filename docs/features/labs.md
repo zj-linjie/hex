@@ -96,6 +96,7 @@ Feature             Pane  Toggle (settings.json, hex settings)   On: what it doe
 ├── Keep mic open after dictating no labs.keep_microphone_open + labs.keep_microphone_open_seconds (30/60/180/300/1800, default 60)
 │                                        with Turn off the mic when not dictating on, the microphone stays open for that
 │                                        long after a capture, so the next dictation starts at once
+├── Backup microphone no labs.backup_microphone           (macOS) use another input when a saved mic opens silent
 ├── Voice isolation no    labs.voice_isolation            (macOS) dictation's microphone opens through Apple's voice
 │                                        processing, so Control Center's Mic Mode can offer Voice Isolation and background
 │                                        noise is reduced; meetings, captures, the level meter, the local API's host
@@ -583,7 +584,7 @@ not only where its UI appears: `labs::live_text()`, `labs::live_chapters()`,
 `app_settings::meetings_enabled()`, or
 `app_settings::hex_microphone_enabled()`.
 Add a new feature to `labs::Feature` (name, settings key, description, audience), give
-it a row in `rune_ui/labs.rs` and a `hex settings` key, and default it off.
+it a row in `rune_ui/labs/mod.rs` and a `hex settings` key, and default it off.
 When a feature graduates, remove it from Labs.
 
 Words on screen (`screen-vocabulary`, macOS): while on, each dictation
@@ -827,6 +828,16 @@ last free bit and the window lives in its own atomic, both written by
 [linux/dictation/silence.rs](../../src/linux/dictation/silence.rs). The Labs
 page goldens were regenerated for the new card. Not yet observed on a real
 Mac, Windows PC, or Linux desktop: no capture has been run with the lab on.
+
+Backup microphone (`backup-microphone`, macOS, off by default) checks a
+saved non-Bluetooth dictation input each time Hex opens it. Choose a different
+device in the card or leave `labs.backup_microphone_device` at System default.
+A disconnected choice falls back to the system default. If that resolves to
+the primary input, it cannot serve as a backup. A warm stream already open
+is checked on its next open. See [recovery](recovery.md) for timing.
+`audio::backup` tests simulate both streams. The `mac-labs-backup-microphone`
+and `mac-labs-backup-microphone-picker` scenes cover the card and menu.
+Physical receiver and Bluetooth switching remain unverified.
 
 Voice isolation (`voice-isolation`, macOS only): while on, dictation's warm
 microphone opens through Apple's voice processing instead of cpal's raw
@@ -4237,7 +4248,7 @@ vocabulary list itself (rewriting and search), and Linux's Terminal paste.
   `live_text_suggests_no_model_for_another_language`,
   `live_text_never_judges_an_imported_model`, and
   `live_text_says_when_the_cpu_engine_stops_the_words` in
-  [rune_ui/labs.rs](../../src/rune_ui/labs.rs);
+  [rune_ui/labs/mod.rs](../../src/rune_ui/labs/mod.rs);
   `live_text_follows_the_recording_and_never_outlives_it` in
   [dictation.rs](../../src/dictation.rs); the three tests in
   [dictation/live_text.rs](../../src/dictation/live_text.rs) (a recording's end clears only its

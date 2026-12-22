@@ -256,6 +256,14 @@ pub struct LabsSettings {
     /// Control Center's Mic Mode can offer Voice Isolation (macOS, Labs ›
     /// Voice isolation).
     pub voice_isolation: bool,
+    /// When the saved microphone opens but delivers only silence, such as a
+    /// wireless receiver whose transmitter is off, that dictation records
+    /// from `backup_microphone_device` instead (macOS; Labs › Backup
+    /// microphone).
+    pub backup_microphone: bool,
+    /// The backup by name, or System default while `None`. One that isn't
+    /// connected falls back to System default.
+    pub backup_microphone_device: Option<String>,
     /// The meeting capsules float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux, issue 1274).
     pub gnome_meeting_capsules: bool,
     /// Annotate's capsule and ink float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux).
@@ -603,6 +611,8 @@ impl Default for LabsSettings {
             hud_height: false,
             hud_bottom_gap: HUD_BOTTOM_GAP_DEFAULT,
             indicator_follows_mouse: false,
+            backup_microphone: false,
+            backup_microphone_device: None,
             voice_isolation: false,
             annotate_replay: false,
             opencode_in_wsl: false,

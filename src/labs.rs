@@ -178,6 +178,10 @@ static CAPS_LOCK_SLOW_BLINK: AtomicBool = AtomicBool::new(false);
 /// None while YOLO mode is off; an empty app list sends everywhere.
 static YOLO_MODE_APPS: RwLock<Option<Vec<String>>> = RwLock::new(None);
 
+/// The microphone Labs › Backup microphone records from, or System default
+/// while `None`.
+static BACKUP_MICROPHONE_DEVICE: RwLock<Option<String>> = RwLock::new(None);
+
 /// The words that start a voice prompt. An invalid saved phrase reads as the
 /// default.
 static VOICE_PROMPT_PHRASE: LazyLock<RwLock<String>> =
@@ -313,6 +317,9 @@ fn store_meeting_audio_source_choice(choice: crate::meeting::audio_source::Sourc
 }
 
 fn store_all(settings: &LabsSettings) {
+    *BACKUP_MICROPHONE_DEVICE
+        .write()
+        .unwrap_or_else(|error| error.into_inner()) = settings.backup_microphone_device.clone();
     let policy = crate::policy::Policy::current();
     let reaches = |feature: Feature| {
         feature.shipped() && feature.on_this_os() && policy.labs_lock(feature).is_none()
@@ -420,6 +427,23 @@ pub fn log_launch() {
 mod tests {
     use super::cli::resolve;
     use super::*;
+
+    #[test]
+    fn the_backup_microphone_lab_is_a_macos_dictation_lab_off_by_default() {
+        let feature = Feature::BackupMicrophone;
+        assert_eq!(feature.name(), "backup-microphone");
+        assert_eq!(feature.settings_key(), "labs.backup_microphone");
+        assert_eq!(feature.title(), "Backup microphone");
+        assert_eq!(feature.group(), Group::Dictation);
+        assert_eq!(feature.audience(), Audience::Everyone);
+        assert_eq!(feature.oses(), &[Os::Macos]);
+        assert!(!feature.on(&AppSettings::default()));
+        assert_eq!(AppSettings::default().labs.backup_microphone_device, None);
+        assert_eq!(
+            Feature::for_settings_key("labs.backup_microphone_device"),
+            Some(feature)
+        );
+    }
 
     #[test]
     fn graduated_features_answer_by_name() {

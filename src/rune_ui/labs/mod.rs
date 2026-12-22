@@ -6,6 +6,7 @@
 //! Voice Filter, Playground, Modes editor) joins the main sidebar while on
 //! and is hidden while off.
 
+mod backup_microphone;
 mod clipboard_phrase;
 mod group;
 #[cfg(target_os = "macos")]
@@ -966,6 +967,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     // macOS opens dictation's microphone through Apple's voice processing, so
     // Control Center's Mic Mode can offer Voice Isolation.
     if caps.os == super::platform::Os::Macos {
+        rows.push(row(Feature::BackupMicrophone, Some(&MIC)));
         rows.push(row(Feature::VoiceIsolation, Some(&MIC)));
     }
     let ultra_locked = Feature::ParakeetUltra.managed().is_none()
@@ -1166,6 +1168,7 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::Signature => "lab-signature",
         Feature::HudHeight => "lab-hud-height",
         Feature::IndicatorFollowsMouse => "lab-indicator-follows-mouse",
+        Feature::BackupMicrophone => "lab-backup-microphone",
         Feature::VoiceIsolation => "lab-voice-isolation",
         Feature::HoldThroughKeys => "lab-hold-through-keys",
         Feature::ModesEditor => "lab-modes-editor",
@@ -1291,6 +1294,7 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 .child(keep_microphone_open_for(ui, p, layer)),
         ),
         Lab::Feature(Feature::YoloMode) => Some(yolo_mode::body(ui, p, layer)),
+        Lab::Feature(Feature::BackupMicrophone) => Some(backup_microphone::body(ui, p, layer)),
         Lab::Feature(Feature::CapsLockDictation) => Some(
             row()
                 .key("caps-lock-light-row")

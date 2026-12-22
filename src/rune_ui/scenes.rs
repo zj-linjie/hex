@@ -1079,6 +1079,13 @@ pub(super) const SCENES: &[Scene] = &[
         ui.settings.labs.screenshots = true;
         ui.lab_store.group = Some(crate::labs::Feature::Screenshots.group());
     }),
+    // Labs › Backup microphone's card while on, with a backup chosen, and
+    // again with its menu open.
+    ("mac-labs-backup-microphone", backup_microphone_lab),
+    ("mac-labs-backup-microphone-picker", |ui| {
+        backup_microphone_lab(ui);
+        ui.open = Some(Menu::Pick("backup-microphone"));
+    }),
     // Labs › YOLO mode's card while on, limited to two apps.
     ("mac-labs-yolo-mode", |ui| {
         labs_with_some_on(ui);
@@ -1400,6 +1407,23 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
         editing: false,
     });
     ui
+}
+
+fn backup_microphone_lab(ui: &mut Ui) {
+    labs_with_some_on(ui);
+    ui.settings.labs.backup_microphone = true;
+    ui.settings.labs.backup_microphone_device = Some("RODE NT-USB".into());
+    ui.settings.microphone = Some("Wireless Mic Rx".into());
+    ui.microphones = Ok(crate::audio::InputDevices {
+        names: vec![
+            "MacBook Pro Microphone".into(),
+            "RODE NT-USB".into(),
+            "Wireless Mic Rx".into(),
+        ],
+        system_default: Some("MacBook Pro Microphone".into()),
+        ..Default::default()
+    });
+    ui.lab_store.search = rune::TextEdit::new("Backup".to_owned());
 }
 
 /// Labs with a few labs on: every store scene's fixture, so a lab reads

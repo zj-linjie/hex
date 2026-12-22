@@ -655,6 +655,18 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: a dictation transcribed as a whole clip hears only the start and end of each long pause, so slow computers paste sooner (Linux and Windows)",
     ),
     key(
+        "labs.backup_microphone",
+        Kind::Bool,
+        "Labs: when the saved microphone opens but delivers only silence, that dictation records \
+         from labs.backup_microphone_device; Hex checks the saved input on each fresh open (macOS)",
+    ),
+    optional(
+        "labs.backup_microphone_device",
+        Kind::Text,
+        "Labs: the backup microphone by name; system-default (or none) uses the system's default \
+         input, as does a backup that isn't connected",
+    ),
+    key(
         "labs.voice_isolation",
         Kind::Bool,
         "Labs: dictation's microphone opens through Apple's voice processing, so Control Center's Mic Mode can offer Voice Isolation and background noise is reduced; meetings, captures, and the level meter stay on normal capture (macOS)",

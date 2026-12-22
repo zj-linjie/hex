@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use strings::TRANSLATIONS;
 
 mod agents;
+mod backup_microphone;
 mod calls;
 mod clipboard_phrase;
 mod clock;
@@ -408,6 +409,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
 {
     TRANSLATIONS
         .iter()
+        .chain(backup_microphone::TRANSLATIONS)
         .chain(extras::TRANSLATIONS)
         .chain(transfers::TRANSLATIONS)
         .chain(hotfix::TRANSLATIONS)
@@ -646,7 +648,8 @@ mod tests {
         include_str!("../rune_ui/history/stats.rs"),
         include_str!("../rune_ui/history/selection.rs"),
         include_str!("../rune_ui/hud_lab.rs"),
-        include_str!("../rune_ui/labs.rs"),
+        include_str!("../rune_ui/labs/mod.rs"),
+        include_str!("../rune_ui/labs/backup_microphone.rs"),
         include_str!("../rune_ui/labs/group.rs"),
         include_str!("../rune_ui/labs/clipboard_phrase.rs"),
         include_str!("../rune_ui/labs/hud_height.rs"),

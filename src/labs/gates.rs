@@ -678,3 +678,20 @@ pub fn translation() -> bool {
 pub(crate) fn translation_loaded() -> bool {
     super::LOADED.load(Ordering::Acquire) && translation()
 }
+
+/// Labs › Backup microphone: a saved microphone that opens but delivers only
+/// silence hands that dictation to [`backup_microphone_device`] (macOS; read
+/// as each dictation stream opens).
+pub fn backup_microphone() -> bool {
+    feature_on(Feature::BackupMicrophone)
+}
+
+/// The backup by name, or System default while `None` (read with
+/// [`backup_microphone`]).
+pub fn backup_microphone_device() -> Option<String> {
+    ensure_loaded();
+    BACKUP_MICROPHONE_DEVICE
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone()
+}

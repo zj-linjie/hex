@@ -328,6 +328,12 @@ ALSA's default goes through PipeWire's ALSA plugin (Linux) // main, #1628
      budget never lowers RLIMIT_RTTIME // a zero budget killed Hex
 listener worker returns an error or panics (macOS)
   -> status: running false, "Stopped", capture unknown // never "Enabled"
+saved non-Bluetooth microphone opens silent (macOS, Labs › Backup microphone)
+  -> on fresh open, check for 300 ms of exact zeros, waiting at most 1.5 s
+  -> any nonzero sample keeps the saved mic and replays its buffered audio
+  -> silence or timeout uses a distinct available backup and its buffered audio
+     └── Bluetooth backup opens only after the check and may miss the start
+  -> retry the saved mic with bounded backoff once capture is idle
 saved microphone missing or will not open
   -> system default stands in, setting unchanged      // audio::Selection
   ├── listed but will not open -> look again with bounded backoff

@@ -1139,6 +1139,14 @@ Whole-clip run starts -> labs::skip_pauses()        // dictate.skip-pauses
 
 Details and checks in [labs.md](labs.md).
 
+### Backup microphone (Labs, macOS)
+
+Choose a microphone by name in General and enable Backup microphone in Labs.
+Hex checks the saved input for digital silence when opening it. A different
+backup can record that dictation without changing the saved device. The
+check skips Bluetooth primary inputs and explicit device overrides.
+See [Labs](labs.md) and [Recovery](recovery.md) for timing and limits.
+
 ### Voice Isolation (Labs, macOS)
 
 With Labs › Voice isolation on (`labs.voice_isolation`, off by default),

@@ -103,6 +103,7 @@ impl Feature {
             Self::DictationStyle => "Dictation style",
             Self::HudHeight => "HUD height",
             Self::IndicatorFollowsMouse => "Indicator follows mouse",
+            Self::BackupMicrophone => "Backup microphone",
             Self::VoiceIsolation => "Voice isolation",
             Self::StopAnyCallRecording => "Stop every call recording when the call ends",
             Self::ClipboardPhrase => "Clipboard phrase",
@@ -374,6 +375,9 @@ impl Feature {
             }
             Self::IndicatorFollowsMouse => {
                 "Show the dictation indicator next to your mouse pointer instead of at the top or bottom of the screen"
+            }
+            Self::BackupMicrophone => {
+                "When your microphone is connected but silent, like a wireless receiver whose transmitter is off, the backup records that dictation. The next one tries your microphone again."
             }
             Self::VoiceIsolation => {
                 "Record dictation through Apple's voice processing so Mic Mode can turn on Voice Isolation and cut background noise."

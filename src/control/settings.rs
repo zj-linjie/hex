@@ -577,7 +577,9 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
     if key.optional && matches!(trimmed.to_ascii_lowercase().as_str(), "none" | "null" | "") {
         return Ok(Value::Null);
     }
-    if name == "microphone" && trimmed.eq_ignore_ascii_case("system-default") {
+    if matches!(name, "microphone" | "labs.backup_microphone_device")
+        && trimmed.eq_ignore_ascii_case("system-default")
+    {
         return Ok(Value::Null);
     }
     match key.kind {
@@ -1568,6 +1570,18 @@ mod tests {
         saved.microphone = Some("USB Mic".into());
         let change = apply(&saved, "microphone", "system-default", &rules()).unwrap();
         assert_eq!(change.settings.microphone, None);
+        #[cfg(target_os = "macos")]
+        {
+            let key = "labs.backup_microphone_device";
+            let named = apply(&saved, key, "Backup USB", &rules()).unwrap();
+            assert_eq!(
+                named.settings.labs.backup_microphone_device.as_deref(),
+                Some("Backup USB")
+            );
+            let cleared = apply(&named.settings, key, "system-default", &rules()).unwrap();
+            assert_eq!(cleared.settings.labs.backup_microphone_device, None);
+            assert_eq!(cleared.settings.microphone, saved.microphone);
+        }
         let history = apply(&settings, "history_retention", "month", &rules()).unwrap();
         let change = apply(&settings, "meetings.audio_retention", "week", &rules()).unwrap();
         assert_eq!(
