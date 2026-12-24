@@ -27,10 +27,15 @@ fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(|error| error.into_inner())
 }
 
+pub(crate) fn learning_epoch() -> Option<u64> {
+    let applied = lock(&APPLIED);
+    applied.learning.then_some(applied.learning_epoch)
+}
+
 pub(crate) const DAY: u64 = 86_400_000;
 pub(crate) const DEFAULT_DAYS: u16 = 3;
 const MAX_DAYS: u16 = 365;
-const MAX_PENDING: usize = 250;
+pub(crate) const MAX_PENDING: usize = 250;
 const MAX_EVIDENCE: usize = 64;
 const STATE_VERSION: u8 = 1;
 
@@ -78,7 +83,27 @@ pub(crate) struct Candidate {
     pub term: String,
     pub alias: String,
     pub caution: bool,
+    /// AI evidence, kept under its original serialized key for existing queues.
     pub evidence: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub local: Vec<u64>,
+}
+
+impl Candidate {
+    pub(crate) fn count(&self) -> usize {
+        self.local
+            .iter()
+            .chain(&self.evidence)
+            .collect::<HashSet<_>>()
+            .len()
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Example {
+    pub local: bool,
+    pub before: String,
+    pub after: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -182,7 +207,8 @@ impl Saved {
         if bytes.len() > 2_000_000 {
             return None;
         }
-        let saved: Self = serde_json::from_slice(&bytes).ok()?;
+        let mut saved: Self = serde_json::from_slice(&bytes).ok()?;
+        review::rank(&mut saved.pending);
         (saved.version == STATE_VERSION
             && saved.pending.len() <= MAX_PENDING
             && saved
@@ -212,7 +238,7 @@ pub(crate) struct View {
     pub preview: Option<Preview>,
     pub pending: Vec<Candidate>,
     pub ambiguous: HashSet<u64>,
-    pub evidence: Option<(u64, Vec<(String, String)>)>,
+    pub evidence: Option<(u64, Vec<Example>)>,
     pub saved: Vec<review::SaveResult>,
 }
 
@@ -220,10 +246,18 @@ pub(crate) use review::{Edit, SaveOutcome, SaveResult};
 
 #[derive(Clone, Debug)]
 pub(crate) enum Command {
+    Learn {
+        id: u64,
+        epoch: u64,
+        terms: Vec<crate::dictation::correction_terms::Correction>,
+    },
     Prepare(RangeInclusive<u64>),
     Confirm(u64),
     CancelPreview,
-    Authorize { days: u16, epoch: u64 },
+    Authorize {
+        days: u16,
+        epoch: u64,
+    },
     Revoke,
     RetryRevocation,
     Retry,
@@ -263,9 +297,10 @@ pub(crate) struct Runtime {
     report: Option<Report>,
     retry: bool,
     schedule_epoch: Arc<AtomicU64>,
-    inspected: Option<(u64, Vec<(String, String)>)>,
+    inspected: Option<(u64, Vec<Example>)>,
     save_results: Vec<SaveResult>,
     history_mark: Option<(u64, u64, u64)>,
+    prune_dirty: bool,
     history_live: Option<history::History>,
 }
 
@@ -290,16 +325,19 @@ impl Runtime {
             inspected: None,
             save_results: Vec::new(),
             history_mark: None,
+            prune_dirty: false,
             history_live,
         }
     }
 
-    fn commit(&mut self, saved: Saved) -> bool {
+    fn commit(&mut self, mut saved: Saved) -> bool {
+        review::rank(&mut saved.pending);
         if serde_json::to_vec(&saved)
             .ok()
             .is_some_and(|bytes| crate::durable::write_private(&self.path, &bytes).is_ok())
         {
             self.saved = Some(saved);
+            self.prune_dirty = false;
             self.revocation_retry_at = None;
             true
         } else {
@@ -489,6 +527,14 @@ impl Runtime {
                     .as_ref()
                     .and_then(|saved| saved.schedule.as_ref())
                     .is_some_and(|plan| !plan.paused && plan.failure.is_some());
+            }
+            Command::Learn { id, epoch, terms }
+                if !retention.is_off()
+                    && applied.learning
+                    && applied.learning_epoch == epoch
+                    && crate::labs::learn_from_corrections() =>
+            {
+                self.learn(id, terms)
             }
             Command::Evidence(id) => self.inspect(id, now, retention),
             Command::Remove(id) => {
@@ -736,7 +782,10 @@ fn retained(
     let mut entries = history::read_snapshot(path)?;
     entries.retain(|entry| {
         !entry.cancelled
-            && entry.kind == history::HistoryKind::Dictation
+            && matches!(
+                entry.kind,
+                history::HistoryKind::Dictation | history::HistoryKind::Raw
+            )
             && entry.timestamp_ms >= cutoff
     });
     Ok(entries)

@@ -31,6 +31,7 @@ pub(super) fn deliver_completed(
         allow_yolo: timings.send_gate.is_some(),
     };
     let mut adapter = MacOutputAdapter {
+        watch: None,
         target,
         return_to,
         send_gate: timings.send_gate,
@@ -56,6 +57,7 @@ pub(super) fn deliver_completed(
 }
 
 struct MacOutputAdapter<'a, F> {
+    watch: Option<correction_watch::Watch>,
     target: TranscriptionTarget,
     return_to: Option<i32>,
     send_gate: Option<crate::dictation::yolo_mode::SendGate>,
@@ -110,12 +112,17 @@ impl<F: FnMut(&str, PasteMode) -> Result<String>> OutputAdapter for MacOutputAda
         } else {
             false
         };
-        #[cfg(target_os = "macos")]
-        correction_watch::watch_paste(&pasted, self.target, mode, sent);
+        self.watch = correction_watch::capture(pasted, self.target, mode, sent);
         Ok(InsertResult {
             sent,
             copied: matches!(mode, PasteMode::CopyOnly),
         })
+    }
+
+    fn recorded(&mut self, id: u64) {
+        if let Some(watch) = self.watch.take() {
+            watch.start(id);
+        }
     }
 
     fn remember_last(&mut self, last: LastDictation, recorded_in_history: bool) {

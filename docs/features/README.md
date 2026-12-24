@@ -43,7 +43,8 @@ page lists local commands and lets you copy examples.
 phonetics, local speech, a pane, and Control-Option-T for an independent
 window; merged into the personal fork's `dev`, with verification limits in its map.
 [Hotword corrections](hotword-corrections.md) is the macOS Labs opt-in for
-reviewing vocabulary suggestions from retained dictation differences.
+reviewing vocabulary suggestions from retained dictation differences and,
+with Learn from corrections enabled, local edits after paste.
 Analysis can run manually or on a separately authorized schedule.
 [Labs](labs.md) gives every unfinished feature its own switch, off by
 default, listed under collapsible groups (Dictation, Output, History,

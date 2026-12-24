@@ -30,7 +30,7 @@ impl Feature {
                 "Names in the window you're dictating into help Hex spell them. Never saved. Parakeet needs Vocabulary help, and a dictation with terms runs after release instead of from the live stream."
             }
             Self::LearnFromCorrections => {
-                "When you fix a name in text Hex just pasted, add the corrected spelling to Vocabulary; Hex watches only that field, for up to 5 minutes, and sends nothing anywhere"
+                "With Hotword corrections and History on, Hex watches only the pasted field locally for up to 5 minutes. Review corrections before adding them to Vocabulary."
             }
             Self::TerminalPaste => "Paste with Ctrl+Shift+V, for apps that ignore Ctrl+V",
             Self::KeyboardModelSwitching => {

@@ -261,6 +261,9 @@ pub(crate) trait OutputAdapter {
     /// Executes [`InsertPlan::CopyOnly`] or [`InsertPlan::Paste`].
     fn insert(&mut self, text: &str, plan: InsertPlan) -> Result<InsertResult, String>;
 
+    /// Binds post-paste work to the exact persisted History entry.
+    fn recorded(&mut self, _id: u64) {}
+
     /// Updates Paste Last after insertion succeeds or fails. `recorded_in_history`
     /// is true only when History persisted an entry for this dictation.
     fn remember_last(&mut self, last: LastDictation, recorded_in_history: bool);
@@ -383,6 +386,9 @@ pub(crate) fn deliver_with_flags(
     let recorded = history
         .and_then(|history| record_history(history, input.target, inserted.sent, &mut input));
 
+    if let Some(id) = recorded {
+        adapter.recorded(id);
+    }
     if input.target.inserts() {
         adapter.remember_last(
             LastDictation::new(input.text.clone(), signed),
@@ -446,6 +452,7 @@ mod tests {
     struct MockAdapter {
         cancelled: bool,
         calls: Vec<(String, InsertPlan)>,
+        recorded_ids: Vec<u64>,
         remembered: Vec<(LastDictation, bool)>,
         fail_with: Option<&'static str>,
         result: InsertResult,
@@ -474,6 +481,10 @@ mod tests {
             };
             let copied = matches!(plan, InsertPlan::CopyOnly) || self.result.copied;
             Ok(InsertResult { sent, copied })
+        }
+
+        fn recorded(&mut self, id: u64) {
+            self.recorded_ids.push(id);
         }
 
         fn remember_last(&mut self, last: LastDictation, recorded_in_history: bool) {
@@ -882,6 +893,39 @@ mod tests {
         );
         assert!(history.recent(5).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn post_paste_work_receives_only_its_own_successfully_recorded_id() {
+        let (history, dir) = temp_history("post-paste");
+        let mut adapter = MockAdapter::default();
+        for (target, text) in [
+            (Some(&history), "first"),
+            (None, "no history"),
+            (Some(&history), "second"),
+        ] {
+            deliver_with_flags(
+                input(OutputTarget::Paste, text),
+                target,
+                &mut adapter,
+                None,
+                "",
+                false,
+                false,
+                |_, _| false,
+            )
+            .unwrap();
+        }
+        let records = history.search("");
+        assert_eq!(
+            adapter.recorded_ids,
+            ["first", "second"].map(|text| records
+                .iter()
+                .find(|r| r.final_text == text)
+                .unwrap()
+                .id)
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

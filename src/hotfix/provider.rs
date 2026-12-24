@@ -95,11 +95,15 @@ impl Config {
 #[derive(Clone, Default)]
 pub(super) struct Applied {
     pub(super) epoch: u64,
+    pub(super) learning_epoch: u64,
+    pub(super) learning: bool,
     pub(super) config: Option<Config>,
 }
 
 pub(super) static APPLIED: Mutex<Applied> = Mutex::new(Applied {
     epoch: 0,
+    learning_epoch: 0,
+    learning: false,
     config: None,
 });
 
@@ -115,6 +119,16 @@ pub(crate) fn settings_applied(settings: &AppSettings) {
         {
             let _ = super::grant::invalidate(&path.with_file_name(super::grant::FILE));
         }
+    }
+    // A local watch must not survive turning History or either lab off
+    // and back on. This generation never changes model authorization.
+    let learning = config.is_some()
+        && !settings.history_retention.is_off()
+        && crate::labs::Feature::LearnFromCorrections
+            .enabled_under(settings, crate::policy::Policy::current());
+    if applied.learning != learning {
+        applied.learning_epoch = applied.learning_epoch.wrapping_add(1);
+        applied.learning = learning;
     }
     applied.config = config;
 }

@@ -1,4 +1,4 @@
-//! Evidence stays in History. The review queue holds only candidate terms and IDs.
+//! The queue holds only spelling pairs and their supporting History IDs.
 
 use std::collections::{HashMap, HashSet};
 
@@ -45,16 +45,82 @@ fn retain_evidence(pending: &mut Vec<Candidate>, entries: &[HistoryEntry]) {
                 .is_some_and(|entry| analysis::recorded_evidence(entry, candidate).is_some())
         });
         candidate.evidence = retained;
+        let before = if candidate.alias.is_empty() {
+            &candidate.term
+        } else {
+            &candidate.alias
+        };
+        let spelling = before.to_lowercase();
+        candidate.local.retain(|id| {
+            by_id.get(id).is_some_and(|entry| {
+                crate::dictation::correction_terms::last_whole_word(
+                    &entry.final_text.to_lowercase(),
+                    &spelling,
+                )
+                .is_some()
+            })
+        });
     }
-    pending.retain(|candidate| !candidate.evidence.is_empty());
+    pending.retain(|candidate| !candidate.evidence.is_empty() || !candidate.local.is_empty());
+}
+
+pub(super) fn rank(rows: &mut [Candidate]) {
+    let mut groups = HashMap::new();
+    for row in rows.iter() {
+        let score = groups.entry(row.term.to_lowercase()).or_insert((false, 0));
+        score.0 |= !row.local.is_empty();
+        score.1 += row.count();
+    }
+    rows.sort_by_cached_key(|row| {
+        let key = row.term.to_lowercase();
+        (
+            std::cmp::Reverse(groups[&key]),
+            key,
+            std::cmp::Reverse(row.count()),
+        )
+    });
 }
 
 impl Runtime {
+    pub(super) fn learn(
+        &mut self,
+        id: u64,
+        terms: Vec<crate::dictation::correction_terms::Correction>,
+    ) {
+        let Some(mut saved) = self.saved.clone() else {
+            return;
+        };
+        let candidates = terms
+            .into_iter()
+            .map(|pair| Candidate {
+                id: 0,
+                term: pair.term,
+                alias: pair.alias,
+                caution: false,
+                evidence: vec![],
+                local: vec![id],
+            })
+            .collect();
+        match self.merge_results(&mut saved, candidates) {
+            Status::Ready => {
+                self.inspected = None;
+                self.commit(saved);
+            }
+            Status::NoCandidates => {}
+            status => {
+                self.report = Some(super::Report {
+                    status,
+                    ..Default::default()
+                })
+            }
+        }
+    }
+
     pub(super) fn prune(&mut self, now: u64, retention: HistoryRetention) {
         let Some(mut saved) = self.saved.clone() else {
             return;
         };
-        if saved.pending.is_empty() {
+        if saved.pending.is_empty() && !self.prune_dirty {
             return;
         }
         let revision = self
@@ -73,7 +139,7 @@ impl Runtime {
             return;
         };
         retain_evidence(&mut saved.pending, &entries);
-        if saved.pending != self.saved.as_ref().expect("saved state").pending {
+        if self.prune_dirty || saved.pending != self.saved.as_ref().expect("saved state").pending {
             self.inspected = None;
             if !self.commit(saved) {
                 // Deleted History must stop supporting candidates even when
@@ -81,7 +147,8 @@ impl Runtime {
                 if let Some(saved) = &mut self.saved {
                     retain_evidence(&mut saved.pending, &entries);
                 }
-                return;
+                // Retry at the next revision or minute even for an empty queue.
+                self.prune_dirty = true;
             }
         }
         self.history_mark = Some(mark);
@@ -106,6 +173,7 @@ impl Runtime {
             Ok(entries) => entries,
             Err(_) => return Status::HistoryError,
         };
+        retain_evidence(&mut saved.pending, &entries);
         retain_evidence(&mut candidates, &entries);
         let mut found = false;
         for mut candidate in candidates {
@@ -116,14 +184,25 @@ impl Runtime {
                 vocabulary::same(&existing.term, &candidate.term)
                     && vocabulary::same(&existing.alias, &candidate.alias)
             }) {
-                let have: HashSet<_> = existing.evidence.iter().copied().collect();
-                existing.evidence.extend(
-                    candidate
-                        .evidence
-                        .into_iter()
-                        .filter(|id| !have.contains(id))
-                        .take(MAX_EVIDENCE.saturating_sub(existing.evidence.len())),
-                );
+                let mut have: HashSet<_> = existing
+                    .evidence
+                    .iter()
+                    .chain(&existing.local)
+                    .copied()
+                    .collect();
+                for (source, target) in [
+                    (candidate.evidence, &mut existing.evidence),
+                    (candidate.local, &mut existing.local),
+                ] {
+                    for id in source {
+                        if (have.len() < MAX_EVIDENCE || have.contains(&id))
+                            && !target.contains(&id)
+                        {
+                            have.insert(id);
+                            target.push(id);
+                        }
+                    }
+                }
                 existing.caution |= candidate.caution;
                 found = true;
             } else if saved.pending.len() < MAX_PENDING {
@@ -153,16 +232,30 @@ impl Runtime {
             let candidate = saved.pending.iter().find(|candidate| candidate.id == id)?;
             let entries = retained(&self.history, now, retention).ok()?;
             let by_id = evidence_by_id(&entries);
-            let examples = candidate
-                .evidence
-                .iter()
-                .filter_map(|id| {
-                    by_id
-                        .get(id)
-                        .and_then(|entry| analysis::recorded_evidence(entry, candidate))
-                })
-                .take(3)
-                .collect();
+            let mut examples = Vec::new();
+            if candidate.local.iter().any(|id| by_id.contains_key(id)) {
+                examples.push(super::Example {
+                    local: true,
+                    before: candidate.alias.clone(),
+                    after: candidate.term.clone(),
+                });
+            }
+            examples.extend(
+                candidate
+                    .evidence
+                    .iter()
+                    .filter_map(|id| {
+                        by_id
+                            .get(id)
+                            .and_then(|entry| analysis::recorded_evidence(entry, candidate))
+                    })
+                    .take(3)
+                    .map(|(before, after)| super::Example {
+                        local: false,
+                        before,
+                        after,
+                    }),
+            );
             Some((id, examples))
         });
     }
@@ -186,6 +279,14 @@ impl Runtime {
         edits.sort_by_key(|edit| edit.id);
         edits.dedup_by_key(|edit| edit.id);
 
+        // Detect conflicts across the edited rows before the first write.
+        let mut proposed = saved.pending.clone();
+        for row in &mut proposed {
+            if let Some(edit) = edits.iter().find(|edit| edit.id == row.id) {
+                row.term = vocabulary::clean(&edit.term);
+                row.alias = vocabulary::clean(&edit.alias);
+            }
+        }
         let committed = crate::app_settings::AppSettings::edit_vocabulary_at(
             &self.history.with_file_name("settings.json"),
             |vocabulary| {
@@ -197,9 +298,7 @@ impl Runtime {
                             .iter()
                             .find(|candidate| candidate.id == edit.id)
                         {
-                            Some(candidate) => {
-                                apply_edit(vocabulary, &saved.pending, candidate, edit)
-                            }
+                            Some(candidate) => apply_edit(vocabulary, &proposed, candidate, edit),
                             None => SaveOutcome::EvidenceGone,
                         }
                     })
@@ -271,8 +370,9 @@ pub(super) fn apply_edit(
             !vocabulary::same(&alias, &original.alias) || !vocabulary::same(&term, &original.term);
         let same_alias = |other: &Candidate| {
             other.id != original.id
-                && vocabulary::same(&other.alias, &alias)
-                && !vocabulary::same(&other.term, &term)
+                && (vocabulary::same(&other.term, &alias)
+                    || (vocabulary::same(&other.alias, &alias)
+                        && !vocabulary::same(&other.term, &term)))
         };
         let conflicts = list.iter().any(|entry| {
             !vocabulary::same(&entry.term, &term)

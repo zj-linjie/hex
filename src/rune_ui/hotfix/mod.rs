@@ -234,10 +234,14 @@ fn field(
 pub(super) fn pane(ui: &Ui, p: Paint) -> (Vec<El>, El) {
     let state = &ui.hotfix;
     let view = &state.view;
-    let mut body = bare_page("hotfix-page")
-        .pb(METRICS.section_gap)
-        .child(manual(ui, p))
-        .child(schedule(ui, p));
+    let mut body = bare_page("hotfix-page").pb(METRICS.section_gap);
+    // Keep explicit send and schedule confirmations in view while reviewing.
+    let review_first =
+        !view.pending.is_empty() && view.preview.is_none() && state.draft_schedule.is_none();
+    if review_first {
+        body = body.child(review(ui, p));
+    }
+    body = body.child(manual(ui, p)).child(schedule(ui, p));
     if view.report.status != Status::Idle {
         let title = if view.report.scheduled {
             tr("Scheduled analysis")
@@ -261,7 +265,9 @@ pub(super) fn pane(ui: &Ui, p: Paint) -> (Vec<El>, El) {
     if let Some(error) = state.error {
         body = body.child(controls::note("hotfix-error", tr(error), p.danger()));
     }
-    body = body.child(review(ui, p));
+    if !review_first {
+        body = body.child(review(ui, p));
+    }
     (
         review_action(ui, p).into_iter().collect(),
         super::scroll_body(p.k, "hotfix-scroll", body),
@@ -514,6 +520,13 @@ fn review(ui: &Ui, p: Paint) -> El {
         .key("hotfix-review")
         .gap(12.0)
         .child(p.section_label(tr("Review candidates")));
+    if view.pending.len() >= crate::hotfix::MAX_PENDING {
+        section = section.child(controls::note(
+            "full",
+            tr("Review queue full. Save or remove candidates to make room."),
+            p.danger(),
+        ));
+    }
     if view.pending.is_empty() {
         section = section.child(detail(p, tr("No candidates to review.")));
     } else {
@@ -553,6 +566,15 @@ fn candidate_row(ui: &Ui, p: Paint, candidate: &Candidate, draft: &Draft) -> El 
         .evidence
         .as_ref()
         .is_some_and(|(shown, _)| *shown == id);
+    let local = tr("Manual correction");
+    let ai = tr("AI analysis");
+    let source = if candidate.local.is_empty() {
+        ai.to_owned()
+    } else if candidate.evidence.is_empty() {
+        local.to_owned()
+    } else {
+        format!("{local} · {ai}")
+    };
     let mut candidate = col()
         .key(format!("hotfix-candidate-{id}"))
         .gap(8.0)
@@ -588,10 +610,10 @@ fn candidate_row(ui: &Ui, p: Paint, candidate: &Candidate, draft: &Draft) -> El 
         .child(detail(
             p,
             format!(
-                "{operation} · {}",
+                "{source} · {operation} · {}",
                 tr_fill(
                     "From {} distinct dictations",
-                    &candidate.evidence.len().to_string()
+                    &candidate.count().to_string()
                 )
             ),
         ));
@@ -600,10 +622,19 @@ fn candidate_row(ui: &Ui, p: Paint, candidate: &Candidate, draft: &Draft) -> El 
             tr("The direction or spelling is ambiguous. Edit the correction or clear the spelling."), p.danger()));
     }
     if let Some((_, examples)) = view.evidence.as_ref().filter(|(shown, _)| *shown == id) {
-        for (index, (before, after)) in examples.iter().enumerate() {
-            candidate = candidate
-                .child(detail(p, tr_fill("Before · {}", before)).key(format!("before-{index}")))
-                .child(detail(p, tr_fill("After · {}", after)).key(format!("after-{index}")));
+        for (index, example) in examples.iter().enumerate() {
+            candidate = candidate.child(
+                detail(p, if example.local { local } else { ai }).key(format!("source-{index}")),
+            );
+            if !example.before.is_empty() {
+                candidate = candidate.child(
+                    detail(p, tr_fill("Before · {}", &example.before))
+                        .key(format!("before-{index}")),
+                );
+            }
+            candidate = candidate.child(
+                detail(p, tr_fill("After · {}", &example.after)).key(format!("after-{index}")),
+            );
         }
     }
     candidate.child(
@@ -660,7 +691,8 @@ pub(super) fn fixture(ui: &mut Ui, status: Status) {
             term: "RenderKit".into(),
             alias: "Render Kid".into(),
             caution: false,
-            evidence: vec![4, 9, 10],
+            evidence: vec![4, 9],
+            local: vec![10],
         }]
     } else {
         Vec::new()

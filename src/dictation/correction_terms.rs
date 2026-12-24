@@ -1,8 +1,8 @@
 //! What to learn from a correction: after Hex pastes a dictation, the field
 //! can be read once more when the watch ends and compared with the text it
 //! held right after the paste. A replacement inside the pasted text that
-//! turns into a name-like word is the person telling us how Hex should have
-//! spelled it, so it becomes a vocabulary term. Everything here is pure: no
+//! turns into a name-like word can suggest a spelling for review.
+//! Everything here is pure: no
 //! settings store, no Accessibility, no clock.
 
 use std::ops::Range;
@@ -24,64 +24,21 @@ const MAX_CHANGED_PERCENT: usize = 60;
 /// paste: fixing a two- or three-word dictation usually rewrites all of it.
 const MIN_CHANGED: usize = 3;
 
-/// The vocabulary terms an edit of just-pasted text teaches.
-///
-/// `baseline` is the whole field right after the paste, `inserted` the text
-/// Hex actually inserted into it (found at its last whole-word occurrence),
-/// `edited` the field when the watch ended, and `known` the current
-/// vocabulary. Empty when the field did not change, `inserted` is blank or
-/// missing from `baseline`, either field has more than [`MAX_WORDS`] words,
-/// or the edit changed more than [`MAX_CHANGED_PERCENT`] percent of the
-/// inserted words and more than [`MIN_CHANGED`] of them.
-///
-/// Both fields are split on whitespace and compared by each token without its
-/// leading and trailing punctuation, so "Raunak," compares as Raunak while
-/// Node.js, GPT-4, and O'Brien keep their insides. The words are diffed with a
-/// longest-common-subsequence walk, and only replacement hunks are read: a
-/// hunk must replace words (never a pure insertion or deletion), and all of
-/// its replaced words must begin inside the inserted text's span in
-/// `baseline`. Edits elsewhere in the field teach nothing. The inserted text
-/// must sit on word boundaries, so a later "book" never stands in for a
-/// pasted "ok". The rewrite rule counts the inserted words a hunk inside the
-/// span replaced or deleted; words the edit only inserted around them do not
-/// count.
-///
-/// A hunk is read when its added words include a name-like word, in the
-/// `edited` field's context:
-///
-/// - all alphabetics uppercase and at least two letters, like HEX;
-/// - uppercase after the first letter, like iPhone or OpenCode;
-/// - letters mixed with digits, like GPT4 or B2B;
-/// - capitalized and not at the start of a sentence, like Raunak.
-///
-/// A word needs at least two letters, so I and A are never learned, and a
-/// word whose part before an apostrophe is I (I'm, I'll, I've, I'd) never is
-/// either, while a name such as O'Brien or D'Angelo keeps its apostrophe. A
-/// sentence starts at the field's first word, after a line break (a newline,
-/// carriage return, or Unicode line or paragraph separator), and after a
-/// word ending in a colon, or in a period, exclamation mark, or question
-/// mark once closing quotes and brackets are ignored.
-///
-/// The exact capitalization rule is: learning is a casing decision, not a
-/// dictionary. A replacement that only capitalizes the first word of a
-/// sentence teaches nothing, because a capitalized word at a sentence start is
-/// not name-like; capitalizing that word mid-sentence (kit to Kit) does,
-/// because the new casing is name-like in context. Every term therefore comes
-/// from added words and differs case-sensitively from the words it replaced.
-///
-/// Consecutive name-like added words in one hunk become one phrase of at most
-/// [`MAX_PHRASE_WORDS`] words (Raunak Chowdhuri); a longer run keeps its first
-/// three. Terms already in `known` as a term or a "sounds like" spelling (in
-/// any case), duplicates, and terms longer than [`MAX_TERM_CHARS`] are
-/// dropped. At most [`MAX_LEARNED`] terms are returned, in the edited field's
-/// order.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Correction {
+    pub term: String,
+    pub alias: String,
+}
+
+/// Align the last pasted span against the edited field. Han characters
+/// form individual diff units so adjacent prose cannot become part of a
+/// product name. Only a bounded replacement can supply a spelling pair.
 pub(crate) fn learned_terms(
     baseline: &str,
     inserted: &str,
     edited: &str,
     known: &[VocabularyEntry],
-) -> Vec<String> {
+) -> Vec<Correction> {
     if edited == baseline {
         return Vec::new();
     }
@@ -107,10 +64,19 @@ pub(crate) fn learned_terms(
         .map(|hunk| hunk.removed.len())
         .sum();
     let allowed = (inserted_span.len() * MAX_CHANGED_PERCENT / 100).max(MIN_CHANGED);
-    if changed > allowed {
+    // A short phonetic spelling can be four to six Han characters
+    // even when it represents a single product name.
+    let short_han_pair = hunks.len() == 1
+        && changed <= 6
+        && hunks[0].added.len() == 1
+        && baseline_tokens[hunks[0].removed.clone()]
+            .iter()
+            .all(|t| t.word.starts_with(han))
+        && name_like(&edited_tokens[hunks[0].added.start]);
+    if changed > allowed && !short_han_pair {
         return Vec::new();
     }
-    let mut terms: Vec<String> = Vec::new();
+    let mut terms = Vec::new();
     for hunk in &hunks {
         if hunk.removed.is_empty()
             || hunk.added.is_empty()
@@ -118,23 +84,69 @@ pub(crate) fn learned_terms(
         {
             continue;
         }
-        for phrase in phrases(&edited_tokens, &hunk.added) {
-            if phrase.chars().count() > MAX_TERM_CHARS
-                || known.iter().any(|entry| names(entry, &phrase))
-                || terms.iter().any(|kept| same(kept, &phrase))
-            {
-                continue;
-            }
-            terms.push(phrase);
-            if terms.len() == MAX_LEARNED {
-                return terms;
-            }
+        let removed = &baseline_tokens[hunk.removed.clone()];
+        let added = &edited_tokens[hunk.added.clone()];
+        let before = &baseline[removed[0].start..removed.last().unwrap().end];
+        let after = &edited[added[0].start..added.last().unwrap().end];
+        if removed[0].start
+            + before
+                .trim_end_matches(|c: char| !c.is_alphanumeric())
+                .len()
+            > start + inserted.len()
+            || added
+                .iter()
+                .skip(1)
+                .chain(removed.iter().skip(1))
+                .any(|t| t.sentence_start)
+            || address(baseline, removed[0].start)
+            || address(edited, added[0].start)
+            || [before, after]
+                .iter()
+                .any(|part| part.contains(['/', '\\', '@', ':', '?', '#', '=']))
+        {
+            continue;
+        }
+        let (term, mut alias) = if added.len() <= MAX_PHRASE_WORDS && added.iter().all(name_like) {
+            (
+                strip_punctuation(after).to_owned(),
+                strip_punctuation(before).to_owned(),
+            )
+        } else if let Some(pair) = bounded_han_name(
+            baseline,
+            edited,
+            removed,
+            added,
+            start..start + inserted.len(),
+        ) {
+            pair
+        } else {
+            continue;
+        };
+        if !safe_pair(&term, &alias) {
+            continue;
+        }
+        if same(&term, &alias) {
+            alias.clear();
+        }
+        let correction = Correction { term, alias };
+        if known.iter().any(|entry| {
+            entry.sounds_like.iter().any(|s| same(s, &correction.term))
+                || (same(&entry.term, &correction.term)
+                    && (correction.alias.is_empty()
+                        || entry.sounds_like.iter().any(|s| same(s, &correction.alias))))
+        }) || terms.contains(&correction)
+        {
+            continue;
+        }
+        terms.push(correction);
+        if terms.len() == MAX_LEARNED {
+            break;
         }
     }
     terms
 }
 
-/// One whitespace-delimited token of a field.
+/// One field token, with independent boundaries for Han characters.
 struct Token<'a> {
     /// The token without its leading and trailing punctuation, compared and
     /// learned as is. Empty for a punctuation-only token.
@@ -159,9 +171,15 @@ fn tokenize(text: &str) -> Vec<Token<'_>> {
     let mut tokens = Vec::new();
     let mut start = None;
     for (index, character) in text.char_indices() {
-        if character.is_whitespace() {
+        if character.is_whitespace()
+            || han(character)
+            || "，。！？：；、（）《》".contains(character)
+        {
             if let Some(start) = start.take() {
                 push_token(&mut tokens, text, start, index);
+            }
+            if !character.is_whitespace() {
+                push_token(&mut tokens, text, index, index + character.len_utf8());
             }
         } else if start.is_none() {
             start = Some(index);
@@ -209,8 +227,11 @@ fn ends_sentence(token: &str) -> bool {
 /// punctuation edge, such as a paste that began at a comma, may sit against
 /// one. A later occurrence inside a longer word ("ok" in "book") is skipped
 /// for the pasted one before it.
-fn last_whole_word(haystack: &str, needle: &str) -> Option<usize> {
-    let punctuated = |character: char| !character.is_alphanumeric();
+pub(crate) fn last_whole_word(haystack: &str, needle: &str) -> Option<usize> {
+    if needle.is_empty() {
+        return None;
+    }
+    let punctuated = |character: char| !character.is_alphanumeric() || han(character);
     let left_free = needle.chars().next().is_some_and(punctuated);
     let right_free = needle.chars().next_back().is_some_and(punctuated);
     let mut end = haystack.len();
@@ -218,8 +239,8 @@ fn last_whole_word(haystack: &str, needle: &str) -> Option<usize> {
         let index = haystack[..end].rfind(needle)?;
         let before = haystack[..index].chars().next_back();
         let after = haystack[index + needle.len()..].chars().next();
-        let left = left_free || !before.is_some_and(|character| character.is_alphanumeric());
-        let right = right_free || !after.is_some_and(|character| character.is_alphanumeric());
+        let left = left_free || before.is_none_or(punctuated);
+        let right = right_free || after.is_none_or(punctuated);
         if left && right {
             return Some(index);
         }
@@ -312,27 +333,68 @@ fn hunks(baseline: &[Token<'_>], edited: &[Token<'_>]) -> Vec<Hunk> {
     hunks
 }
 
-/// The phrase terms in one hunk: each run of consecutive name-like added
-/// words, at most [`MAX_PHRASE_WORDS`] long.
-fn phrases<'a>(tokens: &[Token<'a>], added: &Range<usize>) -> Vec<String> {
-    let mut phrases = Vec::new();
-    let mut run: Vec<&'a str> = Vec::new();
-    for token in &tokens[added.clone()] {
-        if !name_like(token) {
-            if !run.is_empty() {
-                phrases.push(run.join(" "));
-                run.clear();
-            }
-            continue;
-        }
-        if run.len() < MAX_PHRASE_WORDS {
-            run.push(token.word);
-        }
+// Check the surrounding whitespace-delimited run too. A URL or file
+// path can contain Han characters that split the replacement itself.
+fn address(text: &str, offset: usize) -> bool {
+    let delimiter = |c: char| c.is_whitespace() || "，。！？；（）".contains(c);
+    let start = text[..offset].trim_end_matches(|c| !delimiter(c)).len();
+    let run = text[start..].split(delimiter).next().unwrap_or_default();
+    run.contains(['/', '\\', '@']) || run.to_ascii_lowercase().contains("www.")
+}
+
+fn han(ch: char) -> bool {
+    matches!(ch, '㐀'..='鿿' | '𠀀'..='𲎯')
+}
+
+/// Only expand a one-character correction when a short, unchanged name
+/// suffix has explicit boundaries on both sides, e.g. 在…上.
+fn bounded_han_name(
+    before: &str,
+    after: &str,
+    removed: &[Token<'_>],
+    added: &[Token<'_>],
+    pasted: Range<usize>,
+) -> Option<(String, String)> {
+    if removed.len() != 1 || added.len() != 1 {
+        return None;
     }
-    if !run.is_empty() {
-        phrases.push(run.join(" "));
-    }
-    phrases
+    let name = |text: &str, t: &Token<'_>| {
+        if !t.word.starts_with(han) || !text[..t.start].ends_with(['在', '到', '用']) {
+            return None;
+        }
+        let suffix = &text[t.end..];
+        let end = suffix.find(['上', '里', '中'])?;
+        let suffix = &suffix[..end];
+        if !(2..=4).contains(&suffix.chars().count()) || !suffix.chars().all(han) {
+            return None;
+        }
+        Some(format!("{}{suffix}", t.word))
+    };
+    let old = name(before, &removed[0])?;
+    let new = name(after, &added[0])?;
+    (removed[0].start > pasted.start
+        && removed[0].start + old.len() <= pasted.end
+        && old.chars().skip(1).eq(new.chars().skip(1)))
+    .then_some((new, old))
+}
+
+fn safe_pair(term: &str, alias: &str) -> bool {
+    let word = |s: &str| {
+        (2..=MAX_TERM_CHARS).contains(&s.chars().count())
+            && s.split_whitespace().count() <= MAX_PHRASE_WORDS
+            && s.chars()
+                .all(|c| c.is_alphanumeric() || " .-_'’".contains(c))
+            && s.chars().filter(|c| c.is_alphabetic()).count() >= 2
+            && (!s.contains(han) || (s.chars().count() <= 6 && s.chars().all(han)))
+    };
+    word(term)
+        && word(alias)
+        && (same(term, alias)
+            || !term
+                .to_lowercase()
+                .chars()
+                .filter(|c| !c.is_ascii_digit())
+                .eq(alias.to_lowercase().chars().filter(|c| !c.is_ascii_digit())))
 }
 
 /// Whether an added word can be a vocabulary term: all capitals, mixed case
@@ -379,16 +441,6 @@ fn name_like(token: &Token<'_>) -> bool {
             .is_some_and(|first| first.is_uppercase())
 }
 
-/// Whether `entry` already holds `term` as its term or a "sounds like"
-/// spelling, in any case.
-fn names(entry: &VocabularyEntry, term: &str) -> bool {
-    same(&entry.term, term)
-        || entry
-            .sounds_like
-            .iter()
-            .any(|spelling| same(spelling, term))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -405,6 +457,97 @@ mod tests {
 
     fn learned(baseline: &str, inserted: &str, edited: &str) -> Vec<String> {
         learned_terms(baseline, inserted, edited, &[])
+            .into_iter()
+            .map(|c| c.term)
+            .collect()
+    }
+
+    #[test]
+    fn mixed_script_pairs_have_precise_boundaries() {
+        assert_eq!(
+            learned("打开openkodo官网", "openkodo", "打开OpenCode官网"),
+            ["OpenCode"]
+        );
+        assert_eq!(
+            learned("打开潘达代码", "打开潘达代码", "打开PandaCode"),
+            ["PandaCode"]
+        );
+        assert_eq!(learned("潘达代码", "潘达代码", "PandaCode"), ["PandaCode"]);
+        for (before, after, alias, term) in [
+            (
+                "打开openkodo官网",
+                "打开OpenCode官网",
+                "openkodo",
+                "OpenCode",
+            ),
+            (
+                "帮我打开潘达代码",
+                "帮我打开PandaCode",
+                "潘达代码",
+                "PandaCode",
+            ),
+            ("在佳立创上打板", "在嘉立创上打板", "佳立创", "嘉立创"),
+            ("打开open code", "打开OpenCode", "open code", "OpenCode"),
+            (
+                "查询renderkit的用法",
+                "查询RenderKit的用法",
+                "",
+                "RenderKit",
+            ),
+        ] {
+            assert_eq!(
+                learned_terms(before, before, after, &[]),
+                [Correction {
+                    term: term.into(),
+                    alias: alias.into()
+                }],
+                "{before}"
+            );
+        }
+        let before = "打开open code";
+        assert_eq!(
+            learned_terms(before, before, "打开OpenCode", &[entry("OpenCode", &[])]).len(),
+            1
+        );
+        assert!(
+            learned_terms(
+                before,
+                before,
+                "打开OpenCode",
+                &[entry("OpenCode", &["Open Code"])]
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn rejects_sentences_paths_and_non_corrections() {
+        for (before, after) in [
+            ("打开open code", "打开OpenCode. USERNAME"),
+            ("检查旧词", "检查www.ProjectX.com"),
+            (
+                "打开https://example.com/产品openkodo",
+                "打开https://example.com/产品OpenCode",
+            ),
+            ("打开ABC123", "打开Abc124"),
+            ("正确答案：A", "正确答案：B"),
+            ("当前版本1016", "当前版本1017"),
+            ("打开Obsidian", "打开Obsidian看一下"),
+            ("打开应用", "打开软件"),
+            ("打开软件", "打开软件"),
+            ("看看v21版本", "看看v22版本"),
+            ("检查原文", "检查https://example.com/ProjectX"),
+            ("检查原文", "检查/Workspace/ProjectX"),
+            ("检查原文", "检查custom://threads/AB12"),
+            ("修改旧词", "修改它是ProjectX这样吗"),
+            ("打开文档", "打开"),
+            ("把这个改一下", "改为一段全新的ProjectX指令"),
+        ] {
+            assert!(
+                learned(before, before, after).is_empty(),
+                "{before} -> {after}"
+            );
+        }
     }
 
     #[test]
@@ -520,7 +663,10 @@ mod tests {
 
     #[test]
     fn skips_terms_already_in_the_vocabulary() {
-        let known = [entry("raunak", &[]), entry("Someone", &["chowdhuri"])];
+        let known = [
+            entry("raunak", &["rowan ak"]),
+            entry("Someone", &["chowdhuri"]),
+        ];
         assert_eq!(
             learned_terms(
                 "call rowan ak, then rowan ch, then rowan q for me today",
@@ -528,7 +674,10 @@ mod tests {
                 "call Raunak, then Chowdhuri, then Raunak Quinn for me today",
                 &known,
             ),
-            ["Raunak Quinn"]
+            [Correction {
+                term: "Raunak Quinn".into(),
+                alias: "rowan q".into()
+            }]
         );
     }
 

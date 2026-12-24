@@ -4,6 +4,33 @@ On macOS, turn on **Labs › History › Hotword corrections** to show the pane
 after History. The lab and its schedule start off. The shared Vocabulary
 continues to work through Output and `hex vocabulary`.
 
+## Local correction review
+
+With **Learn from corrections** also enabled, a successful regular or raw paste
+with a retained History ID can suggest up to five local spelling pairs.
+The menu-bar runtime accepts these even with the window closed and no
+model configured. It does not send them, advance a schedule, grant
+permission or write Vocabulary. Both labs are off by default.
+
+The owner-only queue keeps the original AI evidence IDs and an optional
+list of local IDs. Earlier queues load with no local IDs. The original
+spelling must still occur in the retained pasted transcript for local
+support. AI evidence separately requires the recorded raw/final change.
+A case-only suggestion has no alias. The field itself is never stored.
+Raw dictation is eligible only for local learning. A pending pair can
+have both sources. Its count covers distinct IDs
+across both, up to 64. At 250 rows the pane warns that the queue is full.
+Existing pairs can still gain evidence. Rows for the same term appear
+together, with each spelling independently selectable. New rows start
+unchecked. Removing a suggestion does not blacklist future suggestions.
+
+Only **Add to vocabulary** saves the selected review rows. Direct edits
+in Vocabulary and explicit CLI commands remain independent. See
+[Vocabulary](vocabulary.md) for the capture and extraction limits.
+Automated checks cover local approval, restart, disabled switches, old
+queue loading, source deduplication and deletion. These do not verify
+a live Accessibility edit in a third-party field.
+
 ## Analyze and review
 
 - **Analyze now…** starts with the last seven days. Start and end accept

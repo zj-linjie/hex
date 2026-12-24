@@ -129,7 +129,7 @@ pub struct LabsSettings {
     /// Names and terms shown in the focused window become temporary
     /// vocabulary for each dictation (macOS).
     pub screen_vocabulary: bool,
-    /// A name fixed in text Hex just pasted is added to Vocabulary, read
+    /// A name fixed in text Hex just pasted is suggested for review, read
     /// from that field alone for a few minutes after the paste (macOS).
     pub learn_from_corrections: bool,
     /// The mode's OpenCode rewrite reads the text around the cursor as

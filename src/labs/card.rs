@@ -147,7 +147,7 @@ impl Feature {
                 "Names in the window you're dictating into help Hex spell them. Never saved"
             }
             Self::LearnFromCorrections => {
-                "When you fix a name in text Hex just pasted, Hex adds the corrected spelling to Vocabulary. It watches only that field, for up to 5 minutes, and never sends it anywhere."
+                "With Hotword corrections and History on, Hex watches only the pasted field locally for up to 5 minutes. Review corrections before adding them to Vocabulary."
             }
             Self::TerminalPaste => "Paste with Ctrl+Shift+V so terminals accept it",
             Self::KeyboardModelSwitching => {

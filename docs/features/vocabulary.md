@@ -190,40 +190,23 @@ Words on screen (Labs › Words on screen, macOS)  // vocabulary.screen
     // a real Mac
 
 Learn from corrections (Labs › Learn from corrections, macOS)  // vocabulary.learn
-├── Off by default; after a dictation is pasted, Hex watches only the field it
-│   pasted into, reading it about every 100 ms for up to 5 minutes
-├── The first read retries for up to a second until the app shows the paste;
-│   it compares what Hex actually inserted, never the transcript
-├── It stops on a focus change, an empty or vanished field, a newer paste, or
-│   the timeout; the lab turned off stops it too and learns nothing, and a
-│   read a newer paste overtook is discarded
-├── Only a real Paste starts a watch: a copy, a Service or Print output, a
-│   YOLO send, and Hex's own window start none
-├── It compares the final text with what it pasted and adds up to 5 name-like
-│   corrected words to Vocabulary: capitalized mid-sentence, all caps, mixed
-│   case, letters with digits, and short phrases of those. A word after a
-│   line break, colon, or sentence end is never name-like; neither is I'm
-├── Password fields, fields over 20,000 characters, text over 400 words,
-│   rewrites (more than 3 inserted words and over 60% changed), plain
-│   lowercase words, and terms already in Vocabulary are skipped
-├── A learned term is saved like `hex vocabulary add` (vocabulary.add on the
-│   saved list, then one settings update that applies it, and an open window
-│   adopts it; vocabulary.cli)
-└── Nothing leaves the Mac; the one logged event holds the term count only
-    // checks: learn_from_corrections_is_its_own_switch_and_macos_only in
-    // labs.rs; a_tick_stops_in_the_order_the_watch_reads,
-    // a_reading_a_newer_paste_overtook_is_discarded,
-    // only_the_lab_turning_off_discards_a_correction,
-    // only_a_paste_the_person_can_still_fix_is_watched,
-    // learned_terms_join_the_list_the_way_hex_vocabulary_add_does, and
-    // a_full_list_keeps_its_terms_and_takes_no_more in correction_watch.rs;
-    // learns_a_short_correction_past_its_sixty_percent,
-    // ignores_a_long_rewrite, the_pasted_text_matches_only_on_word_boundaries,
-    // a_punctuation_edge_needs_no_word_boundary, an_im_word_is_never_a_name,
-    // a_name_with_an_apostrophe_is_learned, a_line_break_starts_a_sentence,
-    // a_colon_starts_a_sentence, and
-    // a_closing_quote_after_a_period_still_starts_a_sentence in
-    // correction_terms.rs; not observed on a real Mac
+├── Off by default. Both this lab and Hotword corrections must be on.
+├── Capture the actual paste and focus, start only for a recorded normal
+│   or raw dictation, and bind the watch to the ID returned by that delivery.
+│   No copy, send, Service, Print or failed History write.
+├── Read only that field locally about every 100 ms for up to 5 minutes.
+│   Stop on focus change, empty field, newer paste or timeout. Turning
+│   History or either lab off discards the watch. Skip protected and oversized fields.
+├── Compare at most 400 tokens per field. Han characters have individual
+│   boundaries. Skip insertions, deletions, broad rewrites, links and numeric
+│   changes. Suggest at most five bounded corrections, including new
+│   spellings for known terms. Uncertain Han boundaries can yield no pair.
+└── Send only proposed pairs and that ID to Hotword corrections for local
+    review. No field text is logged or sent to a model. Only selected and
+    explicitly saved candidates affect recognition. See hotword-corrections.md.
+    // checks: correction_watch, correction_terms, hotfix and
+    // post_paste_work_receives_only_its_own_successfully_recorded_id
+    // No physical Accessibility edit is implied by fixture coverage.
 
 Recognition hints, folded in                // vocabulary.hints
 ├── Loading settings.json -> `recognition_hints` of the selected model and the

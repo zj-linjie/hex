@@ -496,8 +496,25 @@ fn review_refuses_ambiguous_aliases_and_can_add_the_term_alone() {
         alias: "Coffee".into(),
         caution: false,
         evidence: vec![1],
+        local: vec![],
     };
     let mut list = Vec::new();
+    let second = Candidate {
+        id: 2,
+        term: "BetaKit".into(),
+        alias: String::new(),
+        ..original.clone()
+    };
+    let alias_edit = Edit {
+        id: 1,
+        term: "AlphaKit".into(),
+        alias: "BetaKit".into(),
+    };
+    assert_eq!(
+        review::apply_edit(&mut list, &[second], &original, &alias_edit),
+        SaveOutcome::Ambiguous
+    );
+    assert!(list.is_empty());
     let mut edit = Edit {
         id: 1,
         term: original.term.clone(),
@@ -541,4 +558,336 @@ fn go_changes_the_analysis_grant_without_reading_the_direct_credential() {
     assert_eq!(go.target.model, "deepseek-v4.1-flash-fast");
     settings.labs.opencode_go = false;
     assert_eq!(Config::from(&settings).unwrap(), original);
+}
+
+#[test]
+fn local_corrections_require_both_labs_survive_restart_and_save_only_on_review() {
+    use crate::dictation::correction_terms::learned_terms;
+    let dir = TestDir::new();
+    let now = history::now_ms();
+    let retention = HistoryRetention::Forever;
+    let path = dir.0.join("settings.json");
+    let mut store = HistoryStore::open(dir.0.join("history.json"), retention, now);
+    let before = "private context 打开render kit";
+    let id = store.record(draft(before, before), now).unwrap().unwrap();
+    let other = store
+        .record(draft("other", "prerender kitchen"), now)
+        .unwrap()
+        .unwrap();
+    let terms = learned_terms(before, before, "private context 打开RenderKit", &[]);
+    assert_eq!(terms.len(), 1);
+    settings(&dir.0, "", "", true);
+    let mut config = AppSettings::read_from(&path).unwrap().0;
+    let mut runtime = Runtime::open(&dir.0, None);
+    for (hotfix, learn) in [(false, true), (false, false), (true, false), (true, true)] {
+        config.labs.hotfix = hotfix;
+        config.labs.learn_from_corrections = learn;
+        fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+        crate::labs::apply(&config.labs);
+        settings_applied(&config);
+        assert_eq!(crate::labs::learn_from_corrections(), hotfix && learn);
+        runtime.tick(now, retention);
+        runtime.handle(
+            Command::Learn {
+                id: other,
+                epoch: learning_epoch().unwrap_or_default(),
+                terms: terms.clone(),
+            },
+            now,
+            retention,
+        );
+        assert!(runtime.tick(now, retention).pending.is_empty());
+        runtime.handle(
+            Command::Learn {
+                id,
+                epoch: learning_epoch().unwrap_or_default(),
+                terms: terms.clone(),
+            },
+            now,
+            retention,
+        );
+        assert_eq!(
+            runtime.tick(now, retention).pending.len(),
+            usize::from(hotfix && learn)
+        );
+    }
+    let pending = fs::read_to_string(&runtime.path).unwrap();
+    assert!(!pending.contains("private context"));
+    assert!(!pending.contains("PRIVATE APPLICATION"));
+    let mut runtime = Runtime::open(&dir.0, None);
+    runtime.handle(
+        Command::Learn {
+            id,
+            epoch: learning_epoch().unwrap_or_default(),
+            terms: terms.clone(),
+        },
+        now,
+        retention,
+    );
+    let view = runtime.tick(now, retention);
+    assert!(!view.busy && view.schedule.is_none());
+    assert_eq!(view.pending.len(), 1);
+    let row = &view.pending[0];
+    assert_eq!(row.local, [id]);
+    assert_eq!(row.count(), 1);
+    runtime.handle(Command::Evidence(row.id), now, retention);
+    let examples = runtime.tick(now, retention).evidence.unwrap().1;
+    assert!(examples[0].local);
+    assert_eq!(examples[0].before, "render kit");
+    runtime.handle(Command::Remove(row.id), now, retention);
+    assert!(runtime.tick(now, retention).pending.is_empty());
+    let mut raw = draft("private context 打开RenderKit", before);
+    raw.kind = HistoryKind::Raw;
+    let next = store.record(raw, now).unwrap().unwrap();
+    let raw_entries = history::read_snapshot(&dir.0.join("history.json")).unwrap();
+    let mut control = raw_entries
+        .iter()
+        .find(|entry| entry.id == next)
+        .unwrap()
+        .clone();
+    control.kind = HistoryKind::Dictation;
+    assert_eq!(
+        analysis::compare(vec![control], retention, 0..=now).1.len(),
+        1
+    );
+    let (coverage, samples) = analysis::compare(raw_entries, retention, 0..=now);
+    assert_eq!(coverage.records, 2);
+    assert!(samples.is_empty());
+    let old_epoch = learning_epoch().unwrap();
+    config.history_retention = HistoryRetention::Off;
+    settings_applied(&config);
+    assert!(learning_epoch().is_none());
+    config.history_retention = retention;
+    settings_applied(&config);
+    runtime.handle(
+        Command::Learn {
+            id: next,
+            epoch: old_epoch,
+            terms: terms.clone(),
+        },
+        now,
+        retention,
+    );
+    assert!(runtime.tick(now, retention).pending.is_empty());
+    runtime.handle(
+        Command::Learn {
+            id: next,
+            epoch: learning_epoch().unwrap(),
+            terms,
+        },
+        now,
+        retention,
+    );
+    let view = runtime.tick(now, retention);
+    let row = &view.pending[0];
+    assert!(
+        AppSettings::read_from(&path)
+            .unwrap()
+            .0
+            .vocabulary
+            .is_empty()
+    );
+    runtime.handle(
+        Command::Save(vec![Edit {
+            id: row.id,
+            term: row.term.clone(),
+            alias: row.alias.clone(),
+        }]),
+        now,
+        retention,
+    );
+    assert_eq!(
+        runtime.tick(now, retention).saved[0].outcome,
+        SaveOutcome::Added
+    );
+    assert_eq!(
+        AppSettings::read_from(&path).unwrap().0.vocabulary,
+        [VocabularyEntry {
+            term: "RenderKit".into(),
+            sounds_like: vec!["render kit".into()]
+        }]
+    );
+    assert!(
+        Runtime::open(&dir.0, None)
+            .tick(now, retention)
+            .pending
+            .is_empty()
+    );
+}
+
+#[test]
+fn old_ai_queue_merges_local_ids_once_and_prunes_sources_independently() {
+    let dir = TestDir::new();
+    let now = history::now_ms();
+    let retention = HistoryRetention::Forever;
+    settings(&dir.0, "", "", true);
+    let mut store = HistoryStore::open(dir.0.join("history.json"), retention, now);
+    let id = store
+        .record(
+            draft("Render Kid and Render Kid", "RenderKit and Render Kid"),
+            now,
+        )
+        .unwrap()
+        .unwrap();
+    let second = store
+        .record(draft("Render Kid", "Render Kid"), now)
+        .unwrap()
+        .unwrap();
+    let state = json!({"version":1,"next_id":2,"pending":[{"id":1,"term":"RenderKit","alias":"Render Kid","caution":false,"evidence":[id]}],"schedule":null,"report":Report::default()});
+    fs::write(dir.0.join("hotword-corrections.json"), state.to_string()).unwrap();
+    let mut runtime = Runtime::open(&dir.0, None);
+    assert_eq!(runtime.tick(now, retention).pending[0].evidence, [id]);
+    for record in [id, second, id] {
+        runtime.learn(
+            record,
+            vec![crate::dictation::correction_terms::Correction {
+                term: "RenderKit".into(),
+                alias: "Render Kid".into(),
+            }],
+        );
+    }
+    let view = runtime.tick(now, retention);
+    assert_eq!(view.pending.len(), 1);
+    assert_eq!(view.pending[0].count(), 2);
+    assert_eq!(view.pending[0].local, [id, second]);
+    runtime.handle(Command::Evidence(1), now, retention);
+    assert_eq!(runtime.tick(now, retention).evidence.unwrap().1.len(), 2);
+    store.delete(id).unwrap();
+    let view = runtime.tick(now + 60_000, retention);
+    assert!(view.pending[0].evidence.is_empty());
+    assert_eq!(view.pending[0].local, [second]);
+    store.delete(second).unwrap();
+    runtime.handle(
+        Command::Save(vec![Edit {
+            id: 1,
+            term: "RenderKit".into(),
+            alias: "Render Kid".into(),
+        }]),
+        now,
+        retention,
+    );
+    let view = runtime.tick(now + 120_000, retention);
+    assert!(view.pending.is_empty());
+    assert_eq!(view.saved[0].outcome, SaveOutcome::EvidenceGone);
+    assert!(
+        AppSettings::read_from(&dir.0.join("settings.json"))
+            .unwrap()
+            .0
+            .vocabulary
+            .is_empty()
+    );
+}
+
+#[test]
+fn local_queue_capacity_and_expiry_do_not_change_the_vocabulary() {
+    use crate::dictation::correction_terms::Correction;
+    let dir = TestDir::new();
+    let now = history::now_ms();
+    let retention = HistoryRetention::Forever;
+    settings(&dir.0, "", "", true);
+    let mut store = HistoryStore::open(dir.0.join("history.json"), retention, now);
+    let id = store
+        .record(draft("Old Name", "Old Name"), now)
+        .unwrap()
+        .unwrap();
+    let mut runtime = Runtime::open(&dir.0, None);
+    runtime.tick(now, retention);
+    runtime.learn(
+        id,
+        (0..=MAX_PENDING)
+            .map(|i| Correction {
+                term: format!("Project{i}"),
+                alias: "Old Name".into(),
+            })
+            .collect(),
+    );
+    let view = runtime.tick(now, retention);
+    assert_eq!(view.pending.len(), MAX_PENDING);
+    assert_eq!(view.ambiguous.len(), MAX_PENDING);
+    assert!(
+        !view
+            .pending
+            .iter()
+            .any(|c| c.term == format!("Project{MAX_PENDING}"))
+    );
+    let edits = view.pending[..2]
+        .iter()
+        .map(|row| Edit {
+            id: row.id,
+            term: row.term.clone(),
+            alias: "Other Name".into(),
+        })
+        .collect();
+    runtime.handle(Command::Save(edits), now, retention);
+    let view = runtime.tick(now, retention);
+    assert_eq!(view.saved.len(), 2);
+    assert!(
+        view.saved
+            .iter()
+            .all(|result| result.outcome == SaveOutcome::Ambiguous)
+    );
+    assert!(
+        runtime
+            .tick(now + 2 * DAY, HistoryRetention::Day)
+            .pending
+            .is_empty()
+    );
+    assert!(
+        AppSettings::read_from(&dir.0.join("settings.json"))
+            .unwrap()
+            .0
+            .vocabulary
+            .is_empty()
+    );
+}
+
+#[test]
+fn queue_write_failure_never_falls_back_to_vocabulary() {
+    let dir = TestDir::new();
+    let now = history::now_ms();
+    settings(&dir.0, "", "", true);
+    let retention = HistoryRetention::Forever;
+    let mut store = HistoryStore::open(dir.0.join("history.json"), retention, now);
+    let id = store
+        .record(draft("Render Kid", "Render Kid"), now)
+        .unwrap()
+        .unwrap();
+    let mut runtime = Runtime::open(&dir.0, None);
+    runtime.tick(now, retention);
+    fs::create_dir(&runtime.path).unwrap();
+    runtime.learn(
+        id,
+        vec![crate::dictation::correction_terms::Correction {
+            term: "RenderKit".into(),
+            alias: "Render Kid".into(),
+        }],
+    );
+    let view = runtime.tick(now, retention);
+    assert_eq!(view.report.status, Status::SaveError);
+    assert!(view.pending.is_empty());
+    assert!(
+        AppSettings::read_from(&dir.0.join("settings.json"))
+            .unwrap()
+            .0
+            .vocabulary
+            .is_empty()
+    );
+
+    fs::remove_dir(&runtime.path).unwrap();
+    runtime.learn(
+        id,
+        vec![crate::dictation::correction_terms::Correction {
+            term: "RenderKit".into(),
+            alias: "Render Kid".into(),
+        }],
+    );
+    assert_eq!(runtime.tick(now, retention).pending.len(), 1);
+    store.clear().unwrap();
+    let file = runtime.path.clone();
+    runtime.path = dir.0.clone(); // a directory cannot be replaced with a file
+    assert!(runtime.tick(now + 60_000, retention).pending.is_empty());
+    assert_eq!(Saved::load(&file).unwrap().pending.len(), 1);
+    runtime.path = file;
+    runtime.tick(now + 120_000, retention);
+    assert!(Saved::load(&runtime.path).unwrap().pending.is_empty());
 }

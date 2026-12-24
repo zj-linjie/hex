@@ -73,12 +73,12 @@ pub fn screen_vocabulary() -> bool {
     feature_on(Feature::ScreenVocabulary)
 }
 
-/// Names a person fixes in text Hex just pasted join Vocabulary, read from
+/// Names a person fixes in text Hex just pasted go to Hotword corrections for review, read from
 /// that field alone for a few minutes after the paste (macOS; read as each
 /// paste commits).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn learn_from_corrections() -> bool {
-    feature_on(Feature::LearnFromCorrections)
+    feature_on(Feature::LearnFromCorrections) && feature_on(Feature::Hotfix)
 }
 
 /// Mouse buttons may be recorded as shortcuts (macOS).

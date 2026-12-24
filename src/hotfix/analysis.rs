@@ -251,6 +251,7 @@ pub(super) fn validate(reply: &str, batch: &[Sample]) -> Result<Vec<Candidate>, 
             alias,
             caution: suggestion.caution,
             evidence,
+            local: Vec::new(),
         });
     }
     if had_suggestions && candidates.is_empty() {
@@ -263,9 +264,10 @@ pub(super) fn unchanged(batch: &[Sample], entries: &[HistoryEntry]) -> bool {
     let by_id: HashMap<_, _> = entries.iter().map(|entry| (entry.id, entry)).collect();
     batch.iter().all(|sample| {
         by_id.get(&sample.history_id).is_some_and(|entry| {
-            differences(&entry.raw_text, &entry.final_text)
-                .into_iter()
-                .any(|(before, after)| before == sample.before && after == sample.after)
+            entry.kind == HistoryKind::Dictation
+                && differences(&entry.raw_text, &entry.final_text)
+                    .into_iter()
+                    .any(|(before, after)| before == sample.before && after == sample.after)
         })
     })
 }
@@ -314,6 +316,8 @@ pub(super) fn ambiguous_aliases(pending: &[Candidate], list: &[VocabularyEntry])
         }
     }
     for candidate in pending {
+        let term = candidate.term.to_lowercase();
+        targets.entry(term.clone()).or_default().insert(term);
         if !candidate.alias.is_empty() {
             targets
                 .entry(candidate.alias.to_lowercase())

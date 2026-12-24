@@ -4,11 +4,9 @@
 //! decides which words the fix taught.
 //!
 //! This module owns when the watch reads, when it stops, and how what it
-//! learns reaches Vocabulary. It never logs a field's text or a learned
+//! learns reaches the local review queue. It never logs a field's text or a learned
 //! term: its one event says how many terms were learned. Nothing leaves the
 //! Mac.
-
-use crate::dictation::vocabulary::{self, VocabularyEntry};
 
 /// How often the watched field is read.
 #[cfg(target_os = "macos")]
@@ -79,92 +77,76 @@ fn watches(pasted: bool, copied: bool, sent: bool) -> bool {
     pasted && !copied && !sent
 }
 
-/// `entries` with `terms` added as plain terms, through
-/// [`vocabulary::add`], so `hex vocabulary add`'s rules apply: a term
-/// already listed in any case changes nothing. Returns the list and the terms
-/// actually added.
-fn with_terms(
-    entries: &[VocabularyEntry],
-    terms: &[String],
-) -> (Vec<VocabularyEntry>, Vec<String>) {
-    let mut list = entries.to_vec();
-    let mut added = Vec::new();
-    for term in terms {
-        if matches!(vocabulary::add(&mut list, term, &[]), Ok(true)) {
-            added.push(term.clone());
-        }
-    }
-    (list, added)
+/// Capture focus at paste time, but do not read the field until the same
+/// delivery supplies its History ID. Failed or disabled History drops this.
+#[cfg(target_os = "macos")]
+pub(crate) struct Watch {
+    focus: crate::accessibility::PasteFocus,
+    inserted: String,
+    generation: u64,
+    epoch: u64,
 }
 
-/// Starts a watch when a finished output really pasted `inserted` into a
-/// field: not a copy, not a YOLO send, and only while Labs › Learn from
-/// corrections is on. Runs on the ordered output worker, so the field is the
-/// one the paste just reached; the watch thread only reads it.
 #[cfg(target_os = "macos")]
-pub(crate) fn watch_paste(
-    inserted: &str,
+pub(crate) fn capture(
+    inserted: String,
     target: crate::parakeet::TranscriptionTarget,
     mode: crate::paste::PasteMode,
     sent: bool,
-) {
-    let pasted = matches!(
-        target,
-        crate::parakeet::TranscriptionTarget::Paste
-            | crate::parakeet::TranscriptionTarget::RawPaste
-    );
+) -> Option<Watch> {
     if !watches(
-        pasted,
+        matches!(
+            target,
+            crate::parakeet::TranscriptionTarget::Paste
+                | crate::parakeet::TranscriptionTarget::RawPaste
+        ),
         matches!(mode, crate::paste::PasteMode::CopyOnly),
         sent,
     ) || !crate::labs::learn_from_corrections()
+        || inserted.trim().is_empty()
     {
-        return;
+        return None;
     }
-    // Before the field is captured: a newer paste landing between the two
-    // must look newer to this watch, never become the paste it believes it
-    // belongs to.
+    let epoch = crate::hotfix::learning_epoch()?;
     let generation = crate::paste::paste_generation();
-    let Some(focus) = crate::dictation::context::frontmost_pid()
-        .and_then(crate::accessibility::PasteFocus::capture)
-    else {
-        return;
-    };
-    watch(focus, inserted.to_owned(), generation);
+    let focus = crate::dictation::context::frontmost_pid()
+        .and_then(crate::accessibility::PasteFocus::capture)?;
+    Some(Watch {
+        focus,
+        inserted,
+        generation,
+        epoch,
+    })
 }
 
-/// Starts the one watch that follows the field a dictation pasted `inserted`
-/// into. Its focus is captured before this thread exists, and a later paste
-/// supersedes it through the paste generation.
 #[cfg(target_os = "macos")]
-fn watch(focus: crate::accessibility::PasteFocus, inserted: String, generation: u64) {
-    let inserted = inserted.trim().to_owned();
-    if inserted.is_empty() {
-        return;
-    }
-    let spawned = std::thread::Builder::new()
-        .name("correction-watch".into())
-        .spawn(move || follow(focus, inserted, generation));
-    if let Err(error) = spawned {
-        tracing::warn!(%error, "could not start the correction watch");
+impl Watch {
+    pub(crate) fn start(self, id: u64) {
+        let spawned = std::thread::Builder::new()
+            .name("correction-watch".into())
+            .spawn(move || follow(self, id));
+        if let Err(error) = spawned {
+            tracing::warn!(%error, "could not start the correction watch");
+        }
     }
 }
 
 /// Reads the field back every [`POLL`] until it ends the watch, then
 /// compares the last text read with the baseline it started from.
 #[cfg(target_os = "macos")]
-fn follow(focus: crate::accessibility::PasteFocus, inserted: String, generation: u64) {
-    let Some(baseline) = landed(&focus, &inserted, generation) else {
+fn follow(watch: Watch, id: u64) {
+    let inserted = watch.inserted.trim();
+    let Some(baseline) = landed(&watch) else {
         return;
     };
     let started = std::time::Instant::now();
     let mut latest = baseline.clone();
     loop {
         std::thread::sleep(POLL);
-        match tick(&focus, generation, started) {
+        match tick(&watch, started) {
             Ok(text) => latest = text,
             Err(stop) => {
-                let learned = finish(stop, &baseline, &inserted, &latest);
+                let learned = finish(stop, &baseline, inserted, &latest, id, watch.epoch);
                 tracing::info!(terms = learned, "correction watch ended");
                 return;
             }
@@ -179,14 +161,14 @@ fn follow(focus: crate::accessibility::PasteFocus, inserted: String, generation:
 /// outlives its generation, or the paste never lands: a paste no watch can
 /// see teaches nothing.
 #[cfg(target_os = "macos")]
-fn landed(
-    focus: &crate::accessibility::PasteFocus,
-    inserted: &str,
-    generation: u64,
-) -> Option<String> {
+fn landed(watch: &Watch) -> Option<String> {
+    let focus = &watch.focus;
+    let generation = watch.generation;
+    let inserted = watch.inserted.trim();
     let deadline = std::time::Instant::now() + LANDING;
     loop {
-        if !crate::labs::learn_from_corrections() || crate::paste::paste_generation() != generation
+        if crate::hotfix::learning_epoch() != Some(watch.epoch)
+            || crate::paste::paste_generation() != generation
         {
             return None;
         }
@@ -213,14 +195,12 @@ fn landed(
 /// reason the watch ended. The cheap checks run first, so a tick that stops
 /// for them never reads the field.
 #[cfg(target_os = "macos")]
-fn tick(
-    focus: &crate::accessibility::PasteFocus,
-    generation: u64,
-    started: std::time::Instant,
-) -> Result<String, Stop> {
+fn tick(watch: &Watch, started: std::time::Instant) -> Result<String, Stop> {
+    let focus = &watch.focus;
+    let generation = watch.generation;
     if let Some(stop) = ending(
         crate::paste::paste_generation() == generation,
-        crate::labs::learn_from_corrections(),
+        crate::hotfix::learning_epoch() == Some(watch.epoch),
         started.elapsed() >= WATCH,
     ) {
         return Err(stop);
@@ -232,65 +212,36 @@ fn tick(
     reading(crate::paste::paste_generation() == generation, text)
 }
 
-/// Learns from the field's final text and saves the terms. Returns how many
-/// terms were added.
+/// Send only the proposed pair and History ID, never field contents.
 #[cfg(target_os = "macos")]
-fn finish(stop: Stop, baseline: &str, inserted: &str, latest: &str) -> usize {
-    if !stop.learns() {
+fn finish(stop: Stop, baseline: &str, inserted: &str, latest: &str, id: u64, epoch: u64) -> usize {
+    if !stop.learns() || crate::hotfix::learning_epoch() != Some(epoch) {
         return 0;
     }
     let terms = crate::dictation::correction_terms::learned_terms(
         baseline,
         inserted,
         latest,
-        &vocabulary::entries(),
+        &crate::dictation::vocabulary::entries(),
     );
-    if terms.is_empty() {
-        return 0;
-    }
-    save(&terms)
-}
-
-/// Saves `terms` the way `hex vocabulary add` does: read the saved
-/// settings, add each new term through [`vocabulary::add`], and write the
-/// list in one update, which also applies it to this process. The open
-/// window adopts the save through the runtime's own settings reload. Returns
-/// how many terms were added.
-#[cfg(target_os = "macos")]
-fn save(terms: &[String]) -> usize {
-    let mut settings = match crate::app_settings::AppSettings::load() {
-        Ok(settings) => settings,
-        Err(error) => {
-            tracing::warn!(%error, "could not read settings to learn vocabulary");
-            return 0;
+    let count = terms.len();
+    if count > 0
+        && let Some(runtime) = crate::macos_rune::runtime()
+    {
+        let command = crate::hotfix::Command::Learn { id, epoch, terms };
+        if runtime
+            .send(crate::macos_rune::Request::Hotfix(command))
+            .is_ok()
+        {
+            return count;
         }
-    };
-    let base = settings.clone();
-    let (entries, added) = with_terms(&settings.vocabulary, terms);
-    if added.is_empty() {
-        return 0;
     }
-    settings.vocabulary = entries;
-    if let Err(error) = base.update(&settings) {
-        tracing::warn!(%error, "could not save the learned vocabulary");
-        return 0;
-    }
-    if let Some(runtime) = crate::macos_rune::runtime() {
-        let _ = runtime.send(crate::macos_rune::Request::ReloadSettings);
-    }
-    added.len()
+    0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn entry(term: &str, sounds_like: &[&str]) -> VocabularyEntry {
-        VocabularyEntry {
-            term: term.into(),
-            sounds_like: sounds_like.iter().map(|&text| text.into()).collect(),
-        }
-    }
 
     #[test]
     fn a_tick_stops_in_the_order_the_watch_reads() {
@@ -335,40 +286,5 @@ mod tests {
         );
         assert!(!watches(true, true, false), "a copy leaves no field");
         assert!(!watches(true, false, true), "a send took the field away");
-    }
-
-    #[test]
-    fn learned_terms_join_the_list_the_way_hex_vocabulary_add_does() {
-        let list = [entry("OpenCode", &["open code"])];
-        let (list, added) = with_terms(
-            &list,
-            &[
-                "Raunak".to_owned(),
-                "opencode".to_owned(),
-                "raunak".to_owned(),
-                "Raunak".to_owned(),
-            ],
-        );
-        assert_eq!(added, ["Raunak"]);
-        assert_eq!(
-            list,
-            [entry("OpenCode", &["open code"]), entry("Raunak", &[])]
-        );
-        // `add` matches terms, as `hex vocabulary add` does: a spelling of
-        // another term is a term of its own. `learned_terms` already drops
-        // one, so a watch never offers it.
-        let (extended, added) = with_terms(&list, &["open code".to_owned()]);
-        assert_eq!(added, ["open code"]);
-        assert_eq!(extended.len(), list.len() + 1);
-    }
-
-    #[test]
-    fn a_full_list_keeps_its_terms_and_takes_no_more() {
-        let full: Vec<_> = (0..vocabulary::MAX_ENTRIES)
-            .map(|index| entry(&format!("Term {index}"), &[]))
-            .collect();
-        let (list, added) = with_terms(&full, &["Late term".to_owned()]);
-        assert!(added.is_empty());
-        assert_eq!(list, full);
     }
 }
