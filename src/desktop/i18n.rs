@@ -16,6 +16,7 @@ mod backup_microphone;
 mod calls;
 mod clipboard_phrase;
 mod clock;
+mod cohere_v2;
 mod confirm_cancel;
 mod extras;
 mod failures;
@@ -416,6 +417,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(labs::TRANSLATIONS)
         .chain(meeting_audio_source::TRANSLATIONS)
         .chain(meeting_mute::TRANSLATIONS)
+        .chain(cohere_v2::TRANSLATIONS)
         .chain(confirm_cancel::TRANSLATIONS)
         .chain(middle_mouse::TRANSLATIONS)
         .chain(style::TRANSLATIONS)

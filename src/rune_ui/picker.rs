@@ -1014,6 +1014,51 @@ mod tests {
     }
 
     #[test]
+    fn cohere_picker_round_trip_preserves_mandarin_and_auto() {
+        use crate::rune_ui::{Service, accessibility_tests::runtime};
+        use TranscriptionModelId::{CohereTranscribe2, CohereTranscribe2Nano, Qwen3Asr06B};
+
+        let installed = [Qwen3Asr06B, CohereTranscribe2Nano, CohereTranscribe2];
+        for language in ["zh", AUTO_LANGUAGE] {
+            let mut rt = runtime("picker-custom-models");
+            rt.state.settings.labs.picker_downloaded = true;
+            rt.state.picker.downloaded_only = true;
+            rt.state.picker.installed = Some(installed.to_vec());
+            rt.state.settings.transcription = TranscriptionSelection {
+                model: Qwen3Asr06B,
+                language: language.into(),
+            };
+            for model in [CohereTranscribe2Nano, CohereTranscribe2, Qwen3Asr06B] {
+                rt.invalidate();
+                rt.settle_all();
+                rt.frame(0.0);
+                let key = format!("model-{}/actions/choose-model", model.as_str());
+                let (x, y) = rt.find(&key).expect("installed model action");
+                let before = rt.state.settings.transcription.clone();
+                rt.pointer_down(x, y);
+                rt.pointer_up(x, y);
+                rt.frame(1.0 / 60.0);
+                let Service::Fixture(sent) = &mut rt.state.service else {
+                    unreachable!()
+                };
+                assert!(
+                    matches!(
+                        sent.as_slice(),
+                        [Request::ChooseModel { model: selected, language: saved }]
+                            if *selected == model && saved == language
+                    ),
+                    "{key} {language} at {x},{y}: {sent:?}"
+                );
+                sent.clear();
+                assert_eq!(rt.state.picker.fallback, None);
+                assert_eq!(rt.state.settings.transcription, before);
+                // Simulate the service accepting the request before the next click.
+                rt.state.settings.transcription.model = model;
+            }
+        }
+    }
+
+    #[test]
     fn only_downloaded_models_keeps_the_installed_ones() {
         let mut ui = ui_with_downloaded(true);
         open(&mut ui);
