@@ -122,18 +122,27 @@ pub(super) fn go_request(
             )?;
             // The fallback reason reaches History and logs. Never copy a
             // provider error body (which may echo the prompt) into it.
-            match serde_json::from_slice::<Response>(&response.body) {
-                Ok(reply @ Response::Success { .. }) if response.status == 200 => Ok(reply),
-                Ok(Response::Error { message }) if retryable_generation_error(&message, true) => {
-                    Ok(Response::Error {
-                        message: "Model unavailable: OpenCode Go".into(),
-                    })
-                }
-                _ if response.status != 200 => Err(eyre!("OpenCode Go HTTP {}", response.status)),
-                _ => Err(eyre!("OpenCode Go returned an invalid generation response")),
-            }
+            decode_go_reply(response.status, &response.body)
         },
     )
+}
+
+fn decode_go_reply(status: u16, body: &[u8]) -> Result<Response> {
+    match serde_json::from_slice::<Response>(body) {
+        Ok(reply @ Response::Success { .. }) if status == 200 => Ok(reply),
+        Ok(Response::Error { message }) if retryable_generation_error(&message, true) => {
+            Ok(Response::Error {
+                message: "Model unavailable: OpenCode Go".into(),
+            })
+        }
+        Ok(Response::Error { message }) if message.starts_with("ECONNRESET:") => {
+            Ok(Response::Error {
+                message: "ECONNRESET: OpenCode Go".into(),
+            })
+        }
+        _ if status != 200 => Err(eyre!("OpenCode Go HTTP {status}")),
+        _ => Err(eyre!("OpenCode Go returned an invalid generation response")),
+    }
 }
 
 /// Posts to the newest generation route and falls back to the older name only
@@ -267,5 +276,19 @@ mod tests {
             error.to_string(),
             "OpenCode Go connection reset (ECONNRESET)"
         );
+    }
+
+    #[test]
+    fn go_http_reset_is_retryable_without_exposing_provider_details() {
+        let body = br#"{"_tag":"ProviderRequestError","providerID":"opencode-go","reason":"provider","message":"ECONNRESET: private upstream detail"}"#;
+        let reply = decode_go_reply(502, body).unwrap();
+        assert!(matches!(
+            reply,
+            Response::Error { message } if message == "ECONNRESET: OpenCode Go"
+        ));
+        let error = decode_go_reply(502, br#"{"message":"other private detail"}"#)
+            .err()
+            .unwrap();
+        assert_eq!(error.to_string(), "OpenCode Go HTTP 502");
     }
 }
