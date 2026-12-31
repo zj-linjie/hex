@@ -4,7 +4,7 @@
 # never launches the installed app, and never writes user settings.
 set -eu
 
-ROOT=$(CDPATH= command cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= command cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
 out=$(mktemp -d "${TMPDIR:-/tmp}/hex-translation-preview.XXXXXX")
