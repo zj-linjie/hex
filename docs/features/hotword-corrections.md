@@ -78,10 +78,13 @@ The pending queue is shared by manual and scheduled runs.
 
 Analysis runs independently of dictation. With Labs › OpenCode Go on,
 each authorized batch uses the registered local OpenCode service and
-`opencode-go/deepseek-v4.1-flash-fast`. Hex checks authorization before
-each attempt and discards stale results. With Go off it uses the global
+`opencode-go/deepseek-v4.1-flash-fast`. A connection reset reported by the
+Go provider is retried once within the same deadline. Hex checks authorization
+before each attempt and discards stale results. With Go off it uses the global
 compatible service even with the dictation rewrite lab off. Direct requests
-accept HTTPS and loopback HTTP and follow no redirects. Hex sends changed spans from
+accept HTTPS and loopback HTTP and follow no redirects. Each batch request
+has a 30–120 second deadline so background analysis does not inherit a short
+dictation-rewrite timeout. Hex sends changed spans from
 ordinary, uncanceled dictations with temporary sample numbers. Local
 filtering skips unrelated rewrites and final texts containing quoted spans
 that might have been inserted from the clipboard. Each side
@@ -91,8 +94,11 @@ History IDs, application and window details, and the vocabulary. Samples
 are taken newest first when they exceed the limit.
 
 The model returns data for review. Hex checks returned terms and aliases
-against the actual sample text and counts distinct History IDs. Changing
-or deleting supporting History prevents a stale preview from sending it.
+against the actual sample text as whole Unicode words or phrases: a term must
+appear in the sample's after span and an alias in its before span, even when
+that span also contains particles or filler around the name. Counts distinct
+History IDs. Changing or deleting supporting History prevents a stale preview
+from sending it.
 Analysis results can carry clues introduced by Output processing, so a
 person reviews the proposed spelling before it reaches the vocabulary.
 The effect in dictation depends on the selected [speech path](vocabulary.md).

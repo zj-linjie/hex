@@ -65,7 +65,9 @@ impl Config {
             target,
             go,
             credential_path,
-            deadline: Duration::from_secs(processing.deadline_seconds.clamp(1, 120)),
+            // Hotword analysis runs in the background, not on the dictation
+            // path, so it should not inherit a short rewrite deadline.
+            deadline: Duration::from_secs(processing.deadline_seconds.clamp(30, 120)),
             binding: if go {
                 format!("opencode-go/{binding}")
             } else {
@@ -207,7 +209,10 @@ fn classify(message: &str) -> Status {
         Status::Canceled
     } else if message.contains("HTTP 401") || message.contains("HTTP 403") {
         Status::Credentials
-    } else if message.contains("timed out") || message.contains("timeout") {
+    } else if message.contains("timed out")
+        || message.contains("timeout")
+        || (message.contains("exceeded") && message.contains("seconds"))
+    {
         Status::Timeout
     } else if message.contains("response")
         || message.contains("no choices")
@@ -216,5 +221,48 @@ fn classify(message: &str) -> Status {
         Status::InvalidReply
     } else {
         Status::Network
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_analysis_failures() {
+        assert_eq!(
+            classify("OpenCode /api/experimental/generate/text exceeded 30 seconds"),
+            Status::Timeout
+        );
+        assert_eq!(
+            classify("OpenCode Go returned an invalid generation response"),
+            Status::InvalidReply
+        );
+        assert_eq!(classify("OpenCode Go HTTP 502"), Status::Network);
+        assert_eq!(classify("OpenCode Go HTTP 401"), Status::Credentials);
+    }
+
+    #[test]
+    fn analysis_has_its_own_background_deadline() {
+        let mut settings = AppSettings::default();
+        settings.labs.hotfix = true;
+        settings
+            .dictation_processing
+            .default_mode
+            .post_processing
+            .deadline_seconds = 5;
+        assert_eq!(
+            Config::from(&settings).unwrap().deadline,
+            Duration::from_secs(30)
+        );
+        settings
+            .dictation_processing
+            .default_mode
+            .post_processing
+            .deadline_seconds = 180;
+        assert_eq!(
+            Config::from(&settings).unwrap().deadline,
+            Duration::from_secs(120)
+        );
     }
 }

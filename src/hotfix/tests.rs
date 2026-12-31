@@ -425,6 +425,60 @@ fn punctuation_rewrites_fabricated_evidence_and_unrelated_samples_do_not_join() 
     );
 }
 
+#[test]
+fn terms_inside_longer_changed_spans_keep_their_evidence() {
+    let samples = vec![
+        analysis::Sample {
+            number: 1,
+            history_id: 11,
+            before: "Open Code，那个".into(),
+            after: "OpenCode 的".into(),
+        },
+        analysis::Sample {
+            number: 2,
+            history_id: 12,
+            before: "P一".into(),
+            after: "P1".into(),
+        },
+    ];
+    let reply = json!({"candidates":[
+        {"term":"OpenCode","alias":"Open Code","samples":[1],"caution":false},
+        {"term":"Code","alias":"Open Code","samples":[1],"caution":false},
+        {"term":"P1","alias":"P一","samples":[2],"caution":false}
+    ]});
+    let validated = analysis::validate(&reply.to_string(), &samples).unwrap();
+    assert_eq!(validated.len(), 2);
+    assert_eq!(validated[0].term, "OpenCode");
+    assert_eq!(validated[0].alias, "Open Code");
+    assert_eq!(validated[0].evidence, [11]);
+    assert_eq!(validated[1].term, "P1");
+    assert_eq!(validated[1].evidence, [12]);
+
+    let source = entry(
+        11,
+        0,
+        "我们看 Open Code，那个模型",
+        "我们看 OpenCode 的模型",
+    );
+    assert_eq!(
+        analysis::recorded_evidence(&source, &validated[0]),
+        Some(("Open Code，那个".into(), "OpenCode 的".into()))
+    );
+    let partial = Candidate {
+        term: "Code".into(),
+        alias: "Open Code".into(),
+        ..validated[0].clone()
+    };
+    assert_eq!(analysis::recorded_evidence(&source, &partial), None);
+
+    let ungrounded =
+        json!({"candidates":[{"term":"Code","alias":null,"samples":[1],"caution":false}]});
+    assert_eq!(
+        analysis::validate(&ungrounded.to_string(), &samples),
+        Err(Status::InvalidReply)
+    );
+}
+
 fn entry(id: u64, timestamp_ms: u64, raw: &str, after: &str) -> HistoryEntry {
     serde_json::from_value(json!({
         "id": id,
