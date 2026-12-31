@@ -722,7 +722,7 @@ impl Profiles {
 
 // For direct requests only the official DeepSeek API is covered; a compatible gateway may
 // serve unrelated providers and must retain its existing behavior.
-fn is_deepseek(base: &str) -> bool {
+pub(crate) fn is_deepseek(base: &str) -> bool {
     url::Url::parse(base)
         .is_ok_and(|url| url.scheme() == "https" && url.host_str() == Some("api.deepseek.com"))
 }

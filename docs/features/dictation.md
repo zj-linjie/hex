@@ -706,21 +706,28 @@ real text field, or a rewritten word corrected by the text around the cursor.
 
 ### OpenCode Go for compatible text processing (macOS)
 
-With Labs › Compatible text model on and Compatible model selected in Output,
-enable Labs › OpenCode Go (`hex labs on opencode-go`)
-to route rewrites and Rewrite by voice through the registered OpenCode service.
-The switch defaults off. Switching it off restores the saved compatible
-configuration. It also changes the destination for [hotword analysis](hotword-corrections.md).
-Translation keeps its own existing use of the saved compatible configuration.
-Local speech recognition, explicit OpenCode modes, and modes with no compatible
-selection keep their existing behavior.
+With Labs › Compatible text model on, Output › Text rewrite selects one
+destination for the default mode. Off hides provider settings. OpenCode uses
+the ordinary model and thinking picker. OpenCode Go shows the fixed Flash Fast
+model. DeepSeek API shows the saved direct model and its configuration editor
+(labelled Compatible model for a custom endpoint). Switching preserves both
+model selections, the direct URL and credential path.
 
-The request names `opencode-go/deepseek-v4.1-flash-fast` on
+Go and direct API select the compatible route and turn Labs › OpenCode Go
+on and off respectively in the same save. This also selects the service for
+Rewrite by voice and [hotword analysis](hotword-corrections.md). Off and
+ordinary OpenCode leave that shared switch alone. The switch defaults off.
+Translation keeps using the saved compatible configuration. Local speech
+recognition and explicit OpenCode app modes are unchanged.
+
+The Go request names `opencode-go/deepseek-v4.1-flash-fast` on
 `POST /api/experimental/generate/text`. No other model or direct API is tried
 on failure. The existing short DeepSeek skip still allows spoken instructions.
 OpenCode manages credentials and any workspace balance fallback.
 The processor tests cover the pinned request, cancellation and the switch back.
-The `output-go` fixture shows the selection. These checks do not establish
+The `output-off`, `output-opencode`, `output-go` and `output-direct` fixtures
+show the four selections. Output tests click through the controls and check
+that switching preserves the configuration. These checks do not establish
 subscription billing or live microphone behavior.
 
 ### OpenCode Rewrite Models

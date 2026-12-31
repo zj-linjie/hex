@@ -76,7 +76,10 @@ The pending queue is shared by manual and scheduled runs.
 
 ## Data sent and stored
 
-Analysis runs independently of dictation. With Labs › OpenCode Go on,
+Analysis runs independently of dictation. Choosing OpenCode Go or the direct
+API in Output › Text rewrite also turns Labs › OpenCode Go on or off respectively.
+Off and ordinary OpenCode leave the analysis service unchanged.
+With Labs › OpenCode Go on,
 each authorized batch uses the registered local OpenCode service and
 `opencode-go/deepseek-v4.1-flash-fast`. A connection reset reported by the
 Go provider is retried once within the same deadline. Hex checks authorization

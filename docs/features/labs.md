@@ -50,7 +50,7 @@ not on pull requests; the live page is unverified until a deploy.
 ```ts
 Feature             Pane  Toggle (settings.json, hex settings)   On: what it does
 ├── Meetings (beta) yes   meetings.enabled                       Meetings joins the sidebar: call detection, recording, transcripts
-├── OpenCode Go         no  labs.opencode_go         (macOS)   use DeepSeek V4.1 Flash Fast for compatible rewrites, spoken instructions and authorized hotword analysis
+├── OpenCode Go         no  labs.opencode_go         (macOS)   use DeepSeek V4.1 Flash Fast for compatible rewrites, spoken instructions and authorized hotword analysis (also set by Go/direct selection in Output)
 ├── Hotword corrections yes labs.hotfix              (macOS)   separately authorized analysis of History differences and shared Vocabulary review; see hotword-corrections.md
 ├── PandaDive      no  labs.pandadive                (macOS)   with Voice Assistant, shows the read-only catalog. Tasks need the companion and an OpenCode Go selection. See voice-assistant.md
 ├── PandaDive auto-show no labs.pandadive_window      (macOS)   automatically show the resident PandaDive panel for right-Option tasks; needs PandaDive; off by default, approvals still reveal it; see voice-assistant.md

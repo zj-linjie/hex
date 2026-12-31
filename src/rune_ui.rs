@@ -1381,6 +1381,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed |= ui.models.poll(
         ui.live()
             && (ui.pane == Pane::Modes
+                || output::needs_models(ui)
                 || platform_settings::summary_model_shown(ui)
                 || (ui.pane == Pane::VoiceAssistant
                     && !ui.labs_open

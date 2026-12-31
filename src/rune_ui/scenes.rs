@@ -255,19 +255,12 @@ pub(super) const SCENES: &[Scene] = &[
         output::fixture(ui);
         ui.pane = Pane::Output;
     }),
-    ("output-go", |ui| {
-        *ui = portal_fixture();
-        output::fixture(ui);
-        ui.settings.labs.compatible_rewrite = true;
-        ui.settings.labs.opencode_go = true;
-        ui.settings
-            .dictation_processing
-            .default_mode
-            .post_processing
-            .compatible
-            .selected = true;
-        ui.pane = Pane::Output;
+    ("output-go", |ui| rewrite_scene(ui, true, true, true)),
+    ("output-direct", |ui| rewrite_scene(ui, true, true, false)),
+    ("output-opencode", |ui| {
+        rewrite_scene(ui, true, false, false)
     }),
+    ("output-off", |ui| rewrite_scene(ui, false, false, false)),
     ("output-open", |ui| {
         *ui = portal_fixture();
         output::fixture(ui);
@@ -1442,4 +1435,21 @@ fn labs_with_some_on(ui: &mut Ui) {
         ui.platform.scrawl = Some(platform::ScrawlView::preview());
     }
     ui.labs_open = true;
+}
+
+fn rewrite_scene(ui: &mut Ui, enabled: bool, compatible: bool, go: bool) {
+    *ui = portal_fixture();
+    output::fixture(ui);
+    ui.settings.labs.compatible_rewrite = true;
+    ui.settings.labs.opencode_go = go;
+    let config = &mut ui
+        .settings
+        .dictation_processing
+        .default_mode
+        .post_processing;
+    config.enabled = enabled;
+    config.compatible.selected = compatible;
+    config.compatible.base_url = "https://api.deepseek.com/v1".into();
+    config.compatible.model = "deepseek-flash".into();
+    ui.pane = Pane::Output;
 }
